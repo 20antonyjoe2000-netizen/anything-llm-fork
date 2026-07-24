@@ -74,11 +74,7 @@ export default function DefaultChatContainer() {
   return (
     <Layout>
       <div className="w-full h-full flex flex-col items-center justify-center overflow-y-auto no-scroll">
-        <img
-          src={logo}
-          alt="Custom Logo"
-          className=" w-[200px] h-fit mb-5 rounded-lg"
-        />
+        <div className="w-[200px] h-fit mb-5 rounded-lg">{logo}</div>
         <h1 className="text-white text-2xl font-semibold">
           {t("home.welcome")}, {user.username}!
         </h1>
