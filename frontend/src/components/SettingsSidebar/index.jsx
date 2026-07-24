@@ -57,12 +57,9 @@ export default function SettingsSidebar() {
             <List className="h-6 w-6" />
           </button>
           <div className="flex items-center justify-center flex-grow">
-            <img
-              src={logo}
-              alt="Logo"
-              className="block mx-auto h-6 w-auto"
-              style={{ maxHeight: "40px", objectFit: "contain" }}
-            />
+            <div className="block mx-auto" style={{ maxHeight: "40px" }}>
+              {logo}
+            </div>
           </div>
           <div className="w-12"></div>
         </div>
@@ -88,12 +85,12 @@ export default function SettingsSidebar() {
               {/* Header Information */}
               <div className="flex w-full items-center justify-between gap-x-4">
                 <div className="flex shrink-1 w-fit items-center justify-start">
-                  <img
-                    src={logo}
-                    alt="Logo"
-                    className="rounded w-full max-h-[40px]"
+                  <div
+                    className="rounded w-full max-h-[56px]"
                     style={{ objectFit: "contain" }}
-                  />
+                  >
+                    {logo}
+                  </div>
                 </div>
                 <div className="flex gap-x-2 items-center text-slate-500 shrink-0">
                   <a
@@ -142,16 +139,16 @@ export default function SettingsSidebar() {
           to={paths.home()}
           className="flex shrink-0 max-w-[55%] items-center justify-start mx-[20.5px] my-[18px]"
         >
-          <img
-            src={logo}
-            alt="Logo"
-            className="rounded max-h-[24px]"
+          <div
+            className="rounded max-h-[56px]"
             style={{ objectFit: "contain" }}
-          />
+          >
+            {logo}
+          </div>
         </Link>
         <div
           ref={sidebarRef}
-          className="transition-all duration-500 relative m-[16px] rounded-[16px] bg-theme-bg-sidebar border-[2px] border-theme-sidebar-border light:border-none min-w-[250px] p-[10px] h-[calc(100%-76px)]"
+          className="transition-all duration-500 relative m-[16px] rounded-[16px] bg-theme-bg-sidebar border-[2px] border-theme-sidebar-border light:border-none min-w-[250px] p-[10px] h-[calc(100%-92px)]"
         >
           <div className="w-full h-full flex flex-col overflow-x-hidden items-between min-w-[235px]">
             <div className="text-theme-text-secondary text-sm font-medium uppercase mt-[4px] mb-0 ml-2">
@@ -278,6 +275,11 @@ const SidebarOptions = ({ user = null, t }) => (
             {
               btnText: t("settings.workspaces"),
               href: paths.settings.workspaces(),
+              roles: ["admin", "manager"],
+            },
+            {
+              btnText: "Documents",
+              href: paths.settings.documents(),
               roles: ["admin", "manager"],
             },
             {
