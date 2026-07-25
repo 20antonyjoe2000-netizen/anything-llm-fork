@@ -1,14 +1,7 @@
 import { useTranslation } from "react-i18next";
 import useUser from "@/hooks/useUser";
+import { Robot, Folder, Upload } from "@phosphor-icons/react";
 
-/**
- * Quick action buttons for home and empty workspace states.
- * @param {Object} props
- * @param {boolean} props.hasAvailableWorkspace - Whether the user has a workspace they can use
- * @param {Function} props.onCreateAgent - Handler for "Create an Agent" action
- * @param {Function} props.onEditWorkspace - Handler for "Edit Workspace" action
- * @param {Function} props.onUploadDocument - Handler for "Upload a Document" action
- */
 export default function QuickActions({
   hasAvailableWorkspace,
   onCreateAgent,
@@ -18,40 +11,63 @@ export default function QuickActions({
   const { t } = useTranslation();
   const { user } = useUser();
 
-  return (
-    <div className="flex flex-wrap justify-center gap-2 mt-6">
-      <QuickActionButton
-        label={t("main-page.quickActions.createAgent")}
-        onClick={onCreateAgent}
-        show={!user || ["admin"].includes(user?.role)}
-      />
-      <QuickActionButton
-        label={t("main-page.quickActions.editWorkspace")}
-        onClick={onEditWorkspace}
-        show={
-          hasAvailableWorkspace &&
-          (!user || ["admin", "manager"].includes(user?.role))
-        }
-      />
-      <QuickActionButton
-        label={t("main-page.quickActions.uploadDocument")}
-        onClick={onUploadDocument}
-        // Any user can upload documents.
-        show={true}
-      />
-    </div>
-  );
-}
+  const actions = [
+    {
+      icon: Robot,
+      label: t("main-page.quickActions.createAgent"),
+      description: "Create a new AI agent",
+      onClick: onCreateAgent,
+      show: !user || ["admin"].includes(user?.role),
+    },
+    {
+      icon: Folder,
+      label: t("main-page.quickActions.editWorkspace"),
+      description: "Manage your workspace",
+      onClick: onEditWorkspace,
+      show:
+        hasAvailableWorkspace &&
+        (!user || ["admin", "manager"].includes(user?.role)),
+    },
+    {
+      icon: Upload,
+      label: t("main-page.quickActions.uploadDocument"),
+      description: "Upload and process PDFs",
+      onClick: onUploadDocument,
+      show: true,
+    },
+  ];
 
-function QuickActionButton({ label, onClick, show = true }) {
-  if (!show) return null;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="px-4 py-2 rounded-full bg-theme-bg-chat-input text-white/80 text-sm font-normal leading-5 hover:bg-zinc-700 light:hover:bg-black/20 transition-colors light:text-theme-text-primary"
-    >
-      {label}
-    </button>
+    <div className="flex flex-wrap justify-center gap-3 mt-6 px-4">
+      {actions.map(
+        (action) =>
+          action.show && (
+            <button
+              key={action.label}
+              type="button"
+              onClick={action.onClick}
+              className="flex items-center gap-x-3 px-5 py-3 rounded-xl bg-white shadow-sm hover:shadow-md transition-all duration-200 text-left min-w-[200px]"
+            >
+              <div
+                className="flex items-center justify-center h-9 w-9 rounded-lg flex-shrink-0"
+                style={{ backgroundColor: "rgba(0, 48, 135, 0.08)" }}
+              >
+                <action.icon
+                  className="h-5 w-5"
+                  style={{ color: "#003087" }}
+                />
+              </div>
+              <div>
+                <p className="text-sm font-semibold" style={{ color: "#003087" }}>
+                  {action.label}
+                </p>
+                <p className="text-xs" style={{ color: "#666666" }}>
+                  {action.description}
+                </p>
+              </div>
+            </button>
+          ),
+      )}
+    </div>
   );
 }

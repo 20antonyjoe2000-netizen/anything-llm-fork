@@ -28,6 +28,8 @@ import { PENDING_HOME_MESSAGE } from "@/utils/constants";
 import { clearPromptInputDraft } from "@/hooks/usePromptInputStorage";
 import { safeJsonParse } from "@/utils/request";
 import { useTranslation } from "react-i18next";
+import IndianBankSymbol from "@/media/logo/indian-bank-symbol.svg";
+import TrustBadge from "@/components/TrustBadge";
 import paths from "@/utils/paths";
 import QuickActions from "@/components/lib/QuickActions";
 import SuggestedMessages from "@/components/lib/SuggestedMessages";
@@ -36,11 +38,13 @@ import WorkspaceModelPicker from "./WorkspaceModelPicker";
 import { ChatSidebarProvider } from "./ChatSidebar";
 import SourcesSidebar from "./SourcesSidebar";
 import MemoriesSidebar from "./MemoriesSidebar";
+import DocumentsSidebar from "./DocumentsSidebar";
 
 export default function ChatContainer({
   workspace,
   threadSlug = null,
   knownHistory = [],
+  ephemeral = false,
 }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -104,9 +108,9 @@ export default function ChatContainer({
     // PromptInput remounts (empty→chat transition), it won't restore stale text
     clearPromptInputDraft(activeThreadSlug ?? workspace.slug);
 
-    // If we're on a bare workspace route (no thread) and no chats exist yet,
-    // create a new thread and navigate to it — mimicking Home page behavior.
-    if (!activeThreadSlug && chatHistory.length === 0) {
+    // Ephemeral chats stream directly without creating a thread.
+    // For non-ephemeral bare workspace routes, create a thread and navigate.
+    if (!ephemeral && !activeThreadSlug && chatHistory.length === 0) {
       const { thread } = await Workspace.threads.new(workspace.slug);
       if (thread) {
         sessionStorage.setItem(
@@ -191,9 +195,13 @@ export default function ChatContainer({
 
     if (!text || text === "") return false;
 
-    // If on a bare workspace route with no thread and no chat yet, create a
-    // virtual thread and navigate — same as handleSubmit does.
-    if (!activeThreadSlug && chatHistory.length === 0 && history.length === 0) {
+    // Ephemeral chats stream directly without creating a thread.
+    if (
+      !ephemeral &&
+      !activeThreadSlug &&
+      chatHistory.length === 0 &&
+      history.length === 0
+    ) {
       const { thread } = await Workspace.threads.new(workspace.slug);
       if (thread) {
         sessionStorage.setItem(
@@ -260,6 +268,16 @@ export default function ChatContainer({
       const lastUserMessage = filteredHistory.findLast(
         (msg) => msg.role === "user"
       );
+      // Ephemeral chats have no persisted chat rows to delete — just resend.
+      if (ephemeral) {
+        sendCommandRef.current({
+          text: lastUserMessage.content,
+          autoSubmit: true,
+          history: filteredHistory,
+          attachments: lastUserMessage?.attachments,
+        });
+        return;
+      }
       Workspace.deleteChats(workspace.slug, [chatId])
         .then(() =>
           sendCommandRef.current({
@@ -271,7 +289,7 @@ export default function ChatContainer({
         )
         .catch((e) => console.error(e));
     },
-    [workspace.slug]
+    [workspace.slug, ephemeral]
   );
 
   useEffect(() => {
@@ -451,15 +469,25 @@ export default function ChatContainer({
             workspace={workspace}
             threadSlug={activeThreadSlug}
           />
-          <div className="flex-1 min-w-0 relative md:rounded-[16px] bg-zinc-900 light:bg-white w-full h-full overflow-hidden border-none light:border-solid light:border light:border-theme-modal-border">
+          <div className="flex-1 min-w-0 relative md:rounded-[16px] border-none w-full h-full overflow-hidden"
+          style={{ background: "linear-gradient(180deg, #FFF8E7 0%, #FFE4B5 100%)" }}>
             {isMobile && <SidebarMobileHeader />}
             <WorkspaceModelPicker workspaceSlug={workspace.slug} />
             <DnDFileUploaderWrapper>
               <div className="flex flex-col h-full w-full items-center justify-center">
                 <div className="flex flex-col items-center w-full max-w-[750px]">
-                  <h1 className="text-white text-xl md:text-2xl mb-11 text-center">
+                  <img
+                    src={IndianBankSymbol}
+                    alt="Indian Bank"
+                    className="h-12 w-auto mb-6"
+                    style={{ filter: "brightness(0) saturate(100%) invert(48%) sepia(63%) saturate(485%) hue-rotate(11deg) brightness(91%) contrast(91%)" }}
+                  />
+                  <h1 className="text-lg md:text-2xl mb-2 text-center font-semibold" style={{ color: "#003087" }}>
                     {t("main-page.greeting")}
                   </h1>
+                  <p className="text-sm text-center mb-11 px-4" style={{ color: "#666666" }}>
+                    Ask me anything about Indian Bank policies, SOPs, circulars, products and more.
+                  </p>
                   <PromptInput
                     workspace={workspace}
                     submit={handleSubmit}
@@ -489,9 +517,11 @@ export default function ChatContainer({
                 />
               </div>
             </DnDFileUploaderWrapper>
+            <TrustBadge />
             <ChatTooltips />
           </div>
           <MemoriesSidebar workspace={workspace} />
+          <DocumentsSidebar workspace={workspace} />
         </div>
       </ChatSidebarProvider>
     );
@@ -540,6 +570,7 @@ export default function ChatContainer({
         </div>
         <SourcesSidebar />
         <MemoriesSidebar workspace={workspace} />
+        <DocumentsSidebar workspace={workspace} />
       </div>
     </ChatSidebarProvider>
   );
