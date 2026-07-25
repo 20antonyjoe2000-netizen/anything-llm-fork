@@ -11,16 +11,16 @@
   --theme-loader: #ffffff;
   --theme-bg-primary: #0e0f0f;
   --theme-bg-secondary: #1b1b1e;
-  --theme-bg-sidebar: #0e0f0f;
-  --theme-bg-container: #0e0f0f;
+  --theme-bg-sidebar: #003087;
+  --theme-bg-container: #003087;
   --theme-bg-chat: #1b1b1e;
   --theme-bg-chat-input: #27282a;
   --theme-text-primary: #ffffff;
   --theme-text-secondary: rgba(255, 255, 255, 0.6);
   --theme-placeholder: #57585a;
-  --theme-sidebar-item-default: rgba(255, 255, 255, 0.1);
-  --theme-sidebar-item-selected: rgba(255, 255, 255, 0.3);
-  --theme-sidebar-item-hover: #3f3f42;
+  --theme-sidebar-item-default: rgba(255, 255, 255, 0.08);
+  --theme-sidebar-item-selected: rgba(255, 255, 255, 0.15);
+  --theme-sidebar-item-hover: rgba(255, 255, 255, 0.12);
   --theme-sidebar-subitem-default: rgba(255, 255, 255, 0.05);
   --theme-sidebar-subitem-selected: rgba(255, 255, 255, 0.05);
   --theme-sidebar-thread-selected: rgba(255, 255, 255, 0.05);
@@ -120,8 +120,8 @@
   --theme-loader: #000000;
   --theme-bg-primary: #ffffff;
   --theme-bg-secondary: #ffffff;
-  --theme-bg-sidebar: #edf2fa;
-  --theme-bg-container: #f9fbfd;
+  --theme-bg-sidebar: #003087;
+  --theme-bg-container: #003087;
   --theme-popup-menu-bg: #c2e7fe;
 
   --theme-bg-chat: #ffffff;
@@ -129,21 +129,21 @@
   --theme-text-primary: #0e0f0f;
   --theme-text-secondary: #7a7d7e;
   --theme-placeholder: #9ca3af;
-  --theme-sidebar-item-default: #ffffff;
-  --theme-sidebar-item-selected: #ffffff;
-  --theme-sidebar-item-hover: #c8efff;
+  --theme-sidebar-item-default: rgba(255, 255, 255, 0.08);
+  --theme-sidebar-item-selected: rgba(255, 255, 255, 0.15);
+  --theme-sidebar-item-hover: rgba(255, 255, 255, 0.12);
 
-  --theme-sidebar-item-text-inactive: #7a7d7e;
-  --theme-sidebar-item-text-active: #184558;
+  --theme-sidebar-item-text-inactive: rgba(255, 255, 255, 0.7);
+  --theme-sidebar-item-text-active: #ffffff;
 
-  --theme-sidebar-item-workspace-active: #000000;
-  --theme-sidebar-item-workspace-inactive: #7a7d7e;
+  --theme-sidebar-item-workspace-active: #ffffff;
+  --theme-sidebar-item-workspace-inactive: rgba(255, 255, 255, 0.7);
 
-  --theme-sidebar-subitem-default: transparent;
-  --theme-sidebar-subitem-selected: #e2e7ee;
-  --theme-sidebar-thread-selected: #ffffff;
-  --theme-sidebar-subitem-hover: #e2e7ee;
-  --theme-sidebar-border: #d3d4d4;
+  --theme-sidebar-subitem-default: rgba(255, 255, 255, 0.05);
+  --theme-sidebar-subitem-selected: rgba(255, 255, 255, 0.1);
+  --theme-sidebar-thread-selected: rgba(255, 255, 255, 0.05);
+  --theme-sidebar-subitem-hover: rgba(255, 255, 255, 0.08);
+  --theme-sidebar-border: rgba(255, 255, 255, 0.1);
 
   --theme-sidebar-footer-icon: #ffffff;
   --theme-sidebar-footer-icon-fill: #6e6f6f;
