@@ -47,6 +47,17 @@ export default {
         darker: "#F4F4F4",
         teal: "#0BA5EC",
 
+        // Indian Bank theme colors
+        ib: {
+          sidebar: 'var(--ib-sidebar-bg)',
+          'sidebar-text': 'var(--ib-sidebar-text)',
+          'sidebar-text-secondary': 'var(--ib-sidebar-text-secondary)',
+          'sidebar-item-hover': 'var(--ib-sidebar-item-hover)',
+          'sidebar-item-active': 'var(--ib-sidebar-item-active)',
+          golden: 'var(--ib-golden)',
+          'golden-hover': 'var(--ib-golden-hover)',
+        },
+
         // Generic theme colors
         theme: {
           bg: {

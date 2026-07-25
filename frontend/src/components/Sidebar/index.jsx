@@ -1,9 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Files, List, Plus } from "@phosphor-icons/react";
+import {
+  Plus,
+  List,
+  House,
+  Files,
+  BookmarkSimple,
+  Clock,
+  Gear,
+  Question,
+} from "@phosphor-icons/react";
 import useLogo from "@/hooks/useLogo";
-import useUser from "@/hooks/useUser";
-import Footer from "../Footer";
-import SettingsButton from "../SettingsButton";
 import { Link } from "react-router-dom";
 import paths from "@/utils/paths";
 import { useSidebarToggle, ToggleSidebarButton } from "./SidebarToggle";
@@ -13,10 +19,18 @@ function dispatchNewChat() {
   window.dispatchEvent(new CustomEvent(NEW_TEMP_CHAT_EVENT));
 }
 
+const NAV_ITEMS = [
+  { icon: House, label: "Home", to: paths.home() },
+  { icon: Files, label: "Documents", to: paths.settings.documents() },
+  { icon: BookmarkSimple, label: "Bookmarks", to: "#" },
+  { icon: Clock, label: "Chat History", to: "#" },
+  { icon: Gear, label: "Settings", to: paths.settings.interface() },
+];
+
 export default function Sidebar() {
   const { logo } = useLogo();
-  const sidebarRef = useRef(null);
   const { showSidebar, setShowSidebar, canToggleSidebar } = useSidebarToggle();
+  const location = typeof window !== "undefined" ? window.location.pathname : "/";
 
   return (
     <>
@@ -34,34 +48,72 @@ export default function Sidebar() {
           />
         )}
         <div className="overflow-hidden h-full">
-          <div className="flex shrink-0 w-full justify-center my-[18px]">
-            <div className="flex w-[250px] min-w-[250px]">
+          <div
+            className={`h-full flex flex-col transition-opacity duration-500 ${showSidebar ? "opacity-100" : "opacity-0"}`}
+            style={{ backgroundColor: "#003087" }}
+          >
+            {/* Logo area */}
+            <div className="flex shrink-0 w-full justify-center mt-[18px] mb-3 px-4">
               <Link to={paths.home()} aria-label="Home">
-                <div
-                  className={`rounded max-h-[56px] transition-opacity duration-500 ${showSidebar ? "opacity-100" : "opacity-0"}`}
-                >
-                  {logo}
-                </div>
+                <div className="max-h-[56px]">{logo}</div>
               </Link>
             </div>
-          </div>
-          <div
-            ref={sidebarRef}
-            className="relative m-[16px] rounded-[16px] bg-theme-bg-sidebar light:bg-slate-200 border-[2px] border-theme-sidebar-border light:border-none min-w-[250px] p-[10px] h-[calc(100%-92px)]"
-          >
-            <div className="flex flex-col h-full overflow-hidden">
-              <div className="flex-grow flex flex-col min-w-[235px] min-h-0">
-                <div className="relative h-[calc(100%-60px)] flex flex-col w-full justify-between pt-[10px] overflow-y-scroll no-scroll">
-                  <div className="flex flex-col gap-y-[14px]">
-                    <NewChatButton onClick={dispatchNewChat} />
-                    <div className="flex flex-col gap-y-[4px]">
-                      <DocumentsButton />
-                    </div>
-                  </div>
-                </div>
-                <div className="absolute bottom-0 left-0 right-0 pb-3 rounded-b-[16px] bg-theme-bg-sidebar light:bg-slate-200 bg-opacity-80 backdrop-filter backdrop-blur-md z-10">
-                  <Footer />
-                </div>
+
+            {/* New Chat Button */}
+            <div className="px-3 pb-4">
+              <button
+                onClick={dispatchNewChat}
+                className="flex w-full h-[44px] gap-x-2 rounded-lg justify-center items-center transition-all duration-300"
+                style={{ backgroundColor: "#D4A017" }}
+              >
+                <Plus className="h-5 w-5 text-white" />
+                <span className="text-white text-sm font-semibold">New Chat</span>
+              </button>
+            </div>
+
+            {/* Navigation Menu */}
+            <nav className="flex flex-col gap-y-1 px-3 flex-grow">
+              {NAV_ITEMS.map((item) => {
+                const isActive = location === item.to;
+                return (
+                  <Link
+                    key={item.label}
+                    to={item.to}
+                    className={`flex w-full h-[40px] gap-x-3 px-4 rounded-lg items-center transition-all duration-200 ${
+                      isActive
+                        ? "bg-white/15 text-white"
+                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <item.icon className="h-[18px] w-[18px] flex-shrink-0" />
+                    <span className="text-sm font-medium">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* Bottom section */}
+            <div className="shrink-0 px-3 pb-4 pt-2">
+              {/* Building placeholder */}
+              <BuildingPlaceholder />
+
+              {/* Help & Support */}
+              <a
+                href="#"
+                className="flex items-center gap-x-2 px-2 py-2 text-white/60 hover:text-white text-xs transition-colors"
+              >
+                <Question className="h-4 w-4" />
+                <span>Help & Support</span>
+              </a>
+
+              {/* Copyright */}
+              <div className="px-2 pt-2">
+                <p className="text-white/50 text-xs">
+                  &copy; {new Date().getFullYear()} Indian Bank
+                </p>
+                <p className="text-white/30 text-[10px] mt-0.5">
+                  Powered by AI
+                </p>
               </div>
             </div>
           </div>
@@ -71,19 +123,52 @@ export default function Sidebar() {
   );
 }
 
+function BuildingPlaceholder() {
+  return (
+    <div className="w-full h-20 mb-2 rounded-lg flex items-end justify-center overflow-hidden"
+      style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(255,255,255,0.05) 100%)" }}
+    >
+      <svg
+        viewBox="0 0 200 60"
+        className="w-full h-full"
+        preserveAspectRatio="xMidYMax meet"
+      >
+        {/* Building base */}
+        <rect x="20" y="20" width="160" height="40" rx="1" fill="rgba(255,255,255,0.08)" />
+        {/* Columns */}
+        <rect x="30" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
+        <rect x="50" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
+        <rect x="70" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
+        <rect x="90" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
+        <rect x="110" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
+        <rect x="130" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
+        <rect x="150" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
+        {/* Dome */}
+        <path d="M55 10 Q65 0 75 10" fill="rgba(255,255,255,0.1)" />
+        <path d="M85 10 Q95 -2 105 10" fill="rgba(255,255,255,0.1)" />
+        <path d="M120 10 Q130 -2 140 10" fill="rgba(255,255,255,0.1)" />
+        {/* Windows */}
+        <rect x="40" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
+        <rect x="60" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
+        <rect x="80" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
+        <rect x="100" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
+        <rect x="120" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
+        <rect x="140" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
+      </svg>
+    </div>
+  );
+}
+
 export function SidebarMobileHeader() {
   const { logo } = useLogo();
-  const sidebarRef = useRef(null);
   const [showSidebar, setShowSidebar] = useState(false);
   const [showBgOverlay, setShowBgOverlay] = useState(false);
-  const { user } = useUser();
+  const location = typeof window !== "undefined" ? window.location.pathname : "/";
 
   useEffect(() => {
     function handleBg() {
       if (showSidebar) {
-        setTimeout(() => {
-          setShowBgOverlay(true);
-        }, 300);
+        setTimeout(() => setShowBgOverlay(true), 300);
       } else {
         setShowBgOverlay(false);
       }
@@ -95,91 +180,97 @@ export function SidebarMobileHeader() {
     <>
       <div
         aria-label="Show sidebar"
-        className="fixed top-0 left-0 right-0 z-10 flex justify-between items-center px-4 py-2 bg-theme-bg-sidebar light:bg-white text-slate-200 shadow-lg h-16"
+        className="fixed top-0 left-0 right-0 z-10 flex justify-between items-center px-4 py-2 shadow-lg h-16"
+        style={{ backgroundColor: "#003087" }}
       >
         <button
           onClick={() => setShowSidebar(true)}
-          className="rounded-md p-2 flex items-center justify-center text-theme-text-secondary"
+          className="rounded-md p-2 flex items-center justify-center text-white"
         >
           <List className="h-6 w-6" />
         </button>
         <div className="flex items-center justify-center flex-grow">
-          <div className="block mx-auto" style={{ maxHeight: "40px" }}>
-            {logo}
-          </div>
+          <div style={{ maxHeight: "40px" }}>{logo}</div>
         </div>
         <div className="w-12"></div>
       </div>
+
+      {/* Slide-in drawer */}
       <div
         style={{
           transform: showSidebar ? `translateX(0vw)` : `translateX(-100vw)`,
         }}
-        className={`z-99 fixed top-0 left-0 transition-all duration-500 w-[100vw] h-[100vh]`}
+        className="z-50 fixed top-0 left-0 transition-all duration-500 w-full h-full"
       >
         <div
-          className={`${
-            showBgOverlay
-              ? "transition-all opacity-1"
-              : "transition-none opacity-0"
-          }  duration-500 fixed top-0 left-0 bg-theme-bg-secondary bg-opacity-75 w-screen h-screen`}
+          className={`fixed top-0 left-0 w-screen h-screen ${
+            showBgOverlay ? "opacity-75" : "opacity-0"
+          } transition-opacity duration-300 bg-black`}
           onClick={() => setShowSidebar(false)}
         />
         <div
-          ref={sidebarRef}
-          className="relative h-[100vh] fixed top-0 left-0  rounded-r-[26px] bg-theme-bg-sidebar w-[80%] p-[18px] "
+          className="h-full fixed top-0 left-0 rounded-r-[26px] w-[80%] p-[18px] flex flex-col overflow-y-auto"
+          style={{ backgroundColor: "#003087" }}
         >
-          <div className="w-full h-full flex flex-col overflow-x-hidden items-between">
-            <div className="flex w-full items-center justify-between gap-x-4">
-              <div className="flex shrink-1 w-fit items-center justify-start">
-                <div className="rounded w-full max-h-[56px]">{logo}</div>
-              </div>
-              {(!user || user?.role !== "default") && (
-                <div className="flex gap-x-2 items-center text-slate-500 shink-0">
-                  <SettingsButton />
-                </div>
-              )}
-            </div>
+          {/* Logo */}
+          <div className="flex shrink-1 w-fit items-center justify-start mb-4">
+            <div className="max-h-[56px]">{logo}</div>
+          </div>
 
-            <div className="h-full flex flex-col w-full justify-between pt-4 ">
-              <div className="h-auto md:sidebar-items">
-                <div className=" flex flex-col gap-y-4 overflow-y-scroll no-scroll pb-[60px]">
-                  <NewChatButton onClick={dispatchNewChat} />
-                  <DocumentsButton />
-                </div>
-              </div>
-              <div className="z-99 absolute bottom-0 left-0 right-0 pt-2 pb-6 rounded-br-[26px] bg-theme-bg-sidebar bg-opacity-80 backdrop-filter backdrop-blur-md">
-                <Footer />
-              </div>
+          {/* New Chat Button */}
+          <button
+            onClick={() => {
+              dispatchNewChat();
+              setShowSidebar(false);
+            }}
+            className="flex w-full h-[44px] gap-x-2 rounded-lg justify-center items-center mb-4"
+            style={{ backgroundColor: "#D4A017" }}
+          >
+            <Plus className="h-5 w-5 text-white" />
+            <span className="text-white text-sm font-semibold">New Chat</span>
+          </button>
+
+          {/* Navigation */}
+          <nav className="flex flex-col gap-y-1 flex-grow">
+            {NAV_ITEMS.map((item) => {
+              const isActive = location === item.to;
+              return (
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  onClick={() => setShowSidebar(false)}
+                  className={`flex w-full h-[40px] gap-x-3 px-4 rounded-lg items-center transition-all duration-200 ${
+                    isActive
+                      ? "bg-white/15 text-white"
+                      : "text-white/70 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <item.icon className="h-[18px] w-[18px] flex-shrink-0" />
+                  <span className="text-sm font-medium">{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Bottom section */}
+          <div className="shrink-0 pt-2">
+            <BuildingPlaceholder />
+            <a
+              href="#"
+              className="flex items-center gap-x-2 px-2 py-2 text-white/60 hover:text-white text-xs transition-colors"
+            >
+              <Question className="h-4 w-4" />
+              <span>Help & Support</span>
+            </a>
+            <div className="px-2 pt-2">
+              <p className="text-white/50 text-xs">
+                &copy; {new Date().getFullYear()} Indian Bank
+              </p>
+              <p className="text-white/30 text-[10px] mt-0.5">Powered by AI</p>
             </div>
           </div>
         </div>
       </div>
     </>
-  );
-}
-
-function NewChatButton({ onClick }) {
-  return (
-    <div className="flex gap-x-2 items-center justify-between">
-      <button
-        onClick={onClick}
-        className="flex flex-grow w-[75%] h-[44px] gap-x-2 py-[5px] px-4 bg-white rounded-lg text-sidebar justify-center items-center hover:bg-opacity-80 transition-all duration-300"
-      >
-        <Plus className="h-5 w-5" />
-        <p className="text-sidebar text-sm font-semibold">New Chat</p>
-      </button>
-    </div>
-  );
-}
-
-function DocumentsButton() {
-  return (
-    <Link
-      to={paths.settings.documents()}
-      className="flex w-full h-[36px] gap-x-2 py-[5px] px-4 rounded-lg text-theme-text-primary hover:bg-theme-sidebar-footer-icon justify-start items-center transition-all duration-300"
-    >
-      <Files className="h-4 w-4" />
-      <p className="text-sm font-medium">Documents</p>
-    </Link>
   );
 }

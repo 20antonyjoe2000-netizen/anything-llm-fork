@@ -103,6 +103,17 @@
   --theme-button-disable-hover-bg: #3a3128;
   --theme-button-delete-hover-text: #f97066;
   --theme-button-delete-hover-bg: #37282b;
+
+  /* Indian Bank Theme */
+  --ib-sidebar-bg: #003087;
+  --ib-sidebar-text: #ffffff;
+  --ib-sidebar-text-secondary: rgba(255, 255, 255, 0.7);
+  --ib-sidebar-item-hover: rgba(255, 255, 255, 0.1);
+  --ib-sidebar-item-active: rgba(255, 255, 255, 0.15);
+  --ib-golden: #D4A017;
+  --ib-golden-hover: #C09314;
+  --ib-main-gradient-start: #FFF8E7;
+  --ib-main-gradient-end: #FFE4B5;
 }
 
 [data-theme="light"] {
@@ -205,6 +216,17 @@
   --theme-button-disable-hover-bg: #fef7e6;
   --theme-button-delete-hover-text: #b42318;
   --theme-button-delete-hover-bg: #fee4e2;
+
+  /* Indian Bank Theme - same as dark for brand consistency */
+  --ib-sidebar-bg: #003087;
+  --ib-sidebar-text: #ffffff;
+  --ib-sidebar-text-secondary: rgba(255, 255, 255, 0.7);
+  --ib-sidebar-item-hover: rgba(255, 255, 255, 0.1);
+  --ib-sidebar-item-active: rgba(255, 255, 255, 0.15);
+  --ib-golden: #D4A017;
+  --ib-golden-hover: #C09314;
+  --ib-main-gradient-start: #FFF8E7;
+  --ib-main-gradient-end: #FFE4B5;
 }
 
 [data-theme="light"] .text-white {
