@@ -74,3 +74,10 @@ export function fullApiUrl() {
 }
 
 export const POPUP_BROWSER_EXTENSION_EVENT = "NEW_BROWSER_EXTENSION_CONNECTION";
+
+// The slug of the system-managed global workspace that backs the
+// temporary-chat RAG app. All chats run against this workspace.
+export const GLOBAL_WORKSPACE_SLUG = "__global__";
+
+// Dispatched by the "New Chat" button to reset the ephemeral chat state.
+export const NEW_TEMP_CHAT_EVENT = "anythingllm_new_temp_chat";

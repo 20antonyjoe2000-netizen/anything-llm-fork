@@ -3,6 +3,7 @@ const { DocumentManager } = require("../DocumentManager");
 const { WorkspaceChats } = require("../../models/workspaceChats");
 const { WorkspaceParsedFiles } = require("../../models/workspaceParsedFiles");
 const { getVectorDbClass, resolveProviderConnector } = require("../helpers");
+const { isEphemeralWorkspace } = require("../helpers/globalWorkspace");
 const { writeResponseChunk } = require("../helpers/chat/responses");
 const { grepAgents } = require("./agents");
 const {
@@ -104,19 +105,21 @@ async function streamChatWithWorkspace(
       close: true,
       error: null,
     });
-    await WorkspaceChats.new({
-      workspaceId: workspace.id,
-      prompt: message,
-      response: {
-        text: textResponse,
-        sources: [],
-        type: chatMode,
-        attachments,
-      },
-      threadId: thread?.id || null,
-      include: false,
-      user,
-    });
+    if (!isEphemeralWorkspace(workspace)) {
+      await WorkspaceChats.new({
+        workspaceId: workspace.id,
+        prompt: message,
+        response: {
+          text: textResponse,
+          sources: [],
+          type: chatMode,
+          attachments,
+        },
+        threadId: thread?.id || null,
+        include: false,
+        user,
+      });
+    }
     return;
   }
 
@@ -222,9 +225,9 @@ async function streamChatWithWorkspace(
   contextTexts = [...contextTexts, ...filledSources.contextTexts];
   sources = [...sources, ...vectorSearchResults.sources];
 
-  // If in query mode and no context chunks are found from search, backfill, or pins -  do not
+  // If no context chunks are found from search, backfill, or pins -  do not
   // let the LLM try to hallucinate a response or use general knowledge and exit early
-  if (chatMode === "query" && contextTexts.length === 0) {
+  if (contextTexts.length === 0) {
     const textResponse =
       workspace?.queryRefusalResponse ??
       "There is no relevant information in this workspace to answer your query.";
@@ -237,19 +240,21 @@ async function streamChatWithWorkspace(
       error: null,
     });
 
-    await WorkspaceChats.new({
-      workspaceId: workspace.id,
-      prompt: message,
-      response: {
-        text: textResponse,
-        sources: [],
-        type: chatMode,
-        attachments,
-      },
-      threadId: thread?.id || null,
-      include: false,
-      user,
-    });
+    if (!isEphemeralWorkspace(workspace)) {
+      await WorkspaceChats.new({
+        workspaceId: workspace.id,
+        prompt: message,
+        response: {
+          text: textResponse,
+          sources: [],
+          type: chatMode,
+          attachments,
+        },
+        threadId: thread?.id || null,
+        include: false,
+        user,
+      });
+    }
     return;
   }
 
@@ -262,9 +267,16 @@ async function streamChatWithWorkspace(
       prompt: updatedMessage,
       rawHistory,
     }));
+
+  let contextInstruction = "";
+  if (contextTexts.length > 0) {
+    contextInstruction =
+      "\n\nCRITICAL INSTRUCTION: You MUST answer the user's question using ONLY the Context information provided below. Never use outside knowledge. If the answer cannot be found in the Context, respond with 'I don't have enough information to answer that question based on the available documents.' Format the Context data for readability, but do not add any information not present in it.";
+  }
+
   const messages = await LLMConnector.compressMessages(
     {
-      systemPrompt,
+      systemPrompt: systemPrompt + contextInstruction,
       userPrompt: updatedMessage,
       contextTexts,
       chatHistory,
@@ -309,26 +321,30 @@ async function streamChatWithWorkspace(
   }
 
   if (completeText?.length > 0) {
-    const { chat } = await WorkspaceChats.new({
-      workspaceId: workspace.id,
-      prompt: message,
-      response: {
-        text: completeText,
-        sources,
-        type: chatMode,
-        attachments,
-        metrics,
-      },
-      threadId: thread?.id || null,
-      user,
-    });
+    let chatId = null;
+    if (!isEphemeralWorkspace(workspace)) {
+      const { chat } = await WorkspaceChats.new({
+        workspaceId: workspace.id,
+        prompt: message,
+        response: {
+          text: completeText,
+          sources,
+          type: chatMode,
+          attachments,
+          metrics,
+        },
+        threadId: thread?.id || null,
+        user,
+      });
+      chatId = chat?.id ?? null;
+    }
 
     writeResponseChunk(response, {
       uuid,
       type: "finalizeResponseStream",
       close: true,
       error: false,
-      chatId: chat.id,
+      ...(chatId !== null ? { chatId } : {}),
       metrics,
     });
     return;

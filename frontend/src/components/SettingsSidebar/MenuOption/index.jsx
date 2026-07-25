@@ -95,9 +95,7 @@ export default function MenuOption({
             className={`${
               isChild ? "text-xs" : "text-sm"
             } leading-loose whitespace-nowrap overflow-hidden ml-2 ${
-              isActive
-                ? "text-white font-semibold"
-                : "text-white"
+              isActive ? "text-white font-semibold" : "text-white"
             } ${!icon && "pl-5"}`}
           >
             {btnText}

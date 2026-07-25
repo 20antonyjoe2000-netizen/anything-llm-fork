@@ -3,19 +3,42 @@ import { saveAs } from "file-saver";
 import { DownloadSimple, CircleNotch } from "@phosphor-icons/react";
 import { humanFileSize } from "@/utils/numbers";
 import StorageFiles from "@/models/files";
+import WorkspaceDocuments from "@/models/workspaceDocuments";
 
 /**
- * @param {{content: {filename: string, storageFilename?: string, fileSize?: number}}} props
+ * @param {{content: {filename: string, storageFilename?: string, fileSize?: number, workspaceDocId?: string, workspaceSlug?: string}}} props
  */
 function FileDownloadCard({ props }) {
-  const { filename, storageFilename, fileSize } = props.content || {};
+  const { filename, storageFilename, fileSize, workspaceDocId, workspaceSlug } =
+    props.content || {};
   const { badge, badgeBg, badgeText, fileType } = getFileDisplayInfo(filename);
   const [downloading, setDownloading] = useState(false);
 
+  const isWorkspaceDocument = !!(workspaceDocId && workspaceSlug);
+
   const handleDownload = async () => {
     if (downloading) return;
-    if (!storageFilename) return;
+    // Workspace document download (served via the document-server agent tool)
+    // and agent-generated file download (served via create-files tools) use
+    // different endpoints and auth models — branch on payload shape.
+    if (isWorkspaceDocument) {
+      setDownloading(true);
+      try {
+        const blob = await WorkspaceDocuments.download(
+          workspaceSlug,
+          workspaceDocId
+        );
+        if (!blob) throw new Error("Failed to download file");
+        saveAs(blob, filename || "document");
+      } catch {
+        console.error("Failed to download workspace document");
+      } finally {
+        setDownloading(false);
+      }
+      return;
+    }
 
+    if (!storageFilename) return;
     setDownloading(true);
     try {
       const blob = await StorageFiles.download(storageFilename);

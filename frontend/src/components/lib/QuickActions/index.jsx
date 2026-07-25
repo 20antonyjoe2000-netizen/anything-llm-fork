@@ -52,13 +52,13 @@ export default function QuickActions({
                 className="flex items-center justify-center h-9 w-9 rounded-lg flex-shrink-0"
                 style={{ backgroundColor: "rgba(0, 48, 135, 0.08)" }}
               >
-                <action.icon
-                  className="h-5 w-5"
-                  style={{ color: "#003087" }}
-                />
+                <action.icon className="h-5 w-5" style={{ color: "#003087" }} />
               </div>
               <div>
-                <p className="text-sm font-semibold" style={{ color: "#003087" }}>
+                <p
+                  className="text-sm font-semibold"
+                  style={{ color: "#003087" }}
+                >
                   {action.label}
                 </p>
                 <p className="text-xs" style={{ color: "#666666" }}>
@@ -66,7 +66,7 @@ export default function QuickActions({
                 </p>
               </div>
             </button>
-          ),
+          )
       )}
     </div>
   );

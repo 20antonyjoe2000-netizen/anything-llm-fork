@@ -322,6 +322,15 @@ const router = createBrowserRouter([
           return { element: <ManagerRoute Component={AdminWorkspaces} /> };
         },
       },
+      {
+        path: "/settings/documents",
+        lazy: async () => {
+          const { default: DocumentsSettings } = await import(
+            "@/pages/GeneralSettings/Documents"
+          );
+          return { element: <ManagerRoute Component={DocumentsSettings} /> };
+        },
+      },
       // Onboarding Flow
       {
         path: "/onboarding",

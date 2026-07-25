@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Plus,
   List,
@@ -30,7 +30,8 @@ const NAV_ITEMS = [
 export default function Sidebar() {
   const { logo } = useLogo();
   const { showSidebar, setShowSidebar, canToggleSidebar } = useSidebarToggle();
-  const location = typeof window !== "undefined" ? window.location.pathname : "/";
+  const location =
+    typeof window !== "undefined" ? window.location.pathname : "/";
 
   return (
     <>
@@ -67,7 +68,9 @@ export default function Sidebar() {
                 style={{ backgroundColor: "#D4A017" }}
               >
                 <Plus className="h-5 w-5 text-white" />
-                <span className="text-white text-sm font-semibold">New Chat</span>
+                <span className="text-white text-sm font-semibold">
+                  New Chat
+                </span>
               </button>
             </div>
 
@@ -125,8 +128,12 @@ export default function Sidebar() {
 
 function BuildingPlaceholder() {
   return (
-    <div className="w-full h-20 mb-2 rounded-lg flex items-end justify-center overflow-hidden"
-      style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(255,255,255,0.05) 100%)" }}
+    <div
+      className="w-full h-20 mb-2 rounded-lg flex items-end justify-center overflow-hidden"
+      style={{
+        background:
+          "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(255,255,255,0.05) 100%)",
+      }}
     >
       <svg
         viewBox="0 0 200 60"
@@ -134,26 +141,118 @@ function BuildingPlaceholder() {
         preserveAspectRatio="xMidYMax meet"
       >
         {/* Building base */}
-        <rect x="20" y="20" width="160" height="40" rx="1" fill="rgba(255,255,255,0.08)" />
+        <rect
+          x="20"
+          y="20"
+          width="160"
+          height="40"
+          rx="1"
+          fill="rgba(255,255,255,0.08)"
+        />
         {/* Columns */}
-        <rect x="30" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
-        <rect x="50" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
-        <rect x="70" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
-        <rect x="90" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
-        <rect x="110" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
-        <rect x="130" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
-        <rect x="150" y="10" width="8" height="50" rx="1" fill="rgba(255,255,255,0.06)" />
+        <rect
+          x="30"
+          y="10"
+          width="8"
+          height="50"
+          rx="1"
+          fill="rgba(255,255,255,0.06)"
+        />
+        <rect
+          x="50"
+          y="10"
+          width="8"
+          height="50"
+          rx="1"
+          fill="rgba(255,255,255,0.06)"
+        />
+        <rect
+          x="70"
+          y="10"
+          width="8"
+          height="50"
+          rx="1"
+          fill="rgba(255,255,255,0.06)"
+        />
+        <rect
+          x="90"
+          y="10"
+          width="8"
+          height="50"
+          rx="1"
+          fill="rgba(255,255,255,0.06)"
+        />
+        <rect
+          x="110"
+          y="10"
+          width="8"
+          height="50"
+          rx="1"
+          fill="rgba(255,255,255,0.06)"
+        />
+        <rect
+          x="130"
+          y="10"
+          width="8"
+          height="50"
+          rx="1"
+          fill="rgba(255,255,255,0.06)"
+        />
+        <rect
+          x="150"
+          y="10"
+          width="8"
+          height="50"
+          rx="1"
+          fill="rgba(255,255,255,0.06)"
+        />
         {/* Dome */}
         <path d="M55 10 Q65 0 75 10" fill="rgba(255,255,255,0.1)" />
         <path d="M85 10 Q95 -2 105 10" fill="rgba(255,255,255,0.1)" />
         <path d="M120 10 Q130 -2 140 10" fill="rgba(255,255,255,0.1)" />
         {/* Windows */}
-        <rect x="40" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
-        <rect x="60" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
-        <rect x="80" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
-        <rect x="100" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
-        <rect x="120" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
-        <rect x="140" y="30" width="4" height="6" fill="rgba(255,255,255,0.04)" />
+        <rect
+          x="40"
+          y="30"
+          width="4"
+          height="6"
+          fill="rgba(255,255,255,0.04)"
+        />
+        <rect
+          x="60"
+          y="30"
+          width="4"
+          height="6"
+          fill="rgba(255,255,255,0.04)"
+        />
+        <rect
+          x="80"
+          y="30"
+          width="4"
+          height="6"
+          fill="rgba(255,255,255,0.04)"
+        />
+        <rect
+          x="100"
+          y="30"
+          width="4"
+          height="6"
+          fill="rgba(255,255,255,0.04)"
+        />
+        <rect
+          x="120"
+          y="30"
+          width="4"
+          height="6"
+          fill="rgba(255,255,255,0.04)"
+        />
+        <rect
+          x="140"
+          y="30"
+          width="4"
+          height="6"
+          fill="rgba(255,255,255,0.04)"
+        />
       </svg>
     </div>
   );
@@ -163,7 +262,8 @@ export function SidebarMobileHeader() {
   const { logo } = useLogo();
   const [showSidebar, setShowSidebar] = useState(false);
   const [showBgOverlay, setShowBgOverlay] = useState(false);
-  const location = typeof window !== "undefined" ? window.location.pathname : "/";
+  const location =
+    typeof window !== "undefined" ? window.location.pathname : "/";
 
   useEffect(() => {
     function handleBg() {

@@ -196,6 +196,9 @@ export default {
     scheduledJobRunDetail: (jobId, runId) => {
       return `/settings/scheduled-jobs/${jobId}/runs/${runId}`;
     },
+    documents: () => {
+      return `/settings/documents`;
+    },
   },
   agents: {
     builder: () => {

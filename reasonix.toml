@@ -1,0 +1,2 @@
+[permissions]
+allow = ["Bash(cd /home/joe/code/llm && bash start.sh)", "explore"]

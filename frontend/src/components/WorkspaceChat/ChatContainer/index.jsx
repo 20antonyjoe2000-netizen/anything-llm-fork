@@ -469,8 +469,12 @@ export default function ChatContainer({
             workspace={workspace}
             threadSlug={activeThreadSlug}
           />
-          <div className="flex-1 min-w-0 relative md:rounded-[16px] border-none w-full h-full overflow-hidden"
-          style={{ background: "linear-gradient(180deg, #FFF8E7 0%, #FFE4B5 100%)" }}>
+          <div
+            className="flex-1 min-w-0 relative md:rounded-[16px] border-none w-full h-full overflow-hidden"
+            style={{
+              background: "linear-gradient(180deg, #FFF8E7 0%, #FFE4B5 100%)",
+            }}
+          >
             {isMobile && <SidebarMobileHeader />}
             <WorkspaceModelPicker workspaceSlug={workspace.slug} />
             <DnDFileUploaderWrapper>
@@ -480,13 +484,23 @@ export default function ChatContainer({
                     src={IndianBankSymbol}
                     alt="Indian Bank"
                     className="h-12 w-auto mb-6"
-                    style={{ filter: "brightness(0) saturate(100%) invert(48%) sepia(63%) saturate(485%) hue-rotate(11deg) brightness(91%) contrast(91%)" }}
+                    style={{
+                      filter:
+                        "brightness(0) saturate(100%) invert(48%) sepia(63%) saturate(485%) hue-rotate(11deg) brightness(91%) contrast(91%)",
+                    }}
                   />
-                  <h1 className="text-lg md:text-2xl mb-2 text-center font-semibold" style={{ color: "#003087" }}>
+                  <h1
+                    className="text-lg md:text-2xl mb-2 text-center font-semibold"
+                    style={{ color: "#003087" }}
+                  >
                     {t("main-page.greeting")}
                   </h1>
-                  <p className="text-sm text-center mb-11 px-4" style={{ color: "#666666" }}>
-                    Ask me anything about Indian Bank policies, SOPs, circulars, products and more.
+                  <p
+                    className="text-sm text-center mb-11 px-4"
+                    style={{ color: "#666666" }}
+                  >
+                    Ask me anything about Indian Bank policies, SOPs, circulars,
+                    products and more.
                   </p>
                   <PromptInput
                     workspace={workspace}

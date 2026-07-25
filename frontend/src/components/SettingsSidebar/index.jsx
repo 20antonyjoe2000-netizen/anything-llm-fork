@@ -52,7 +52,7 @@ export default function SettingsSidebar() {
         <div className="fixed top-0 left-0 right-0 z-10 flex justify-between items-center px-4 py-2 bg-theme-bg-sidebar text-white shadow-lg h-16">
           <button
             onClick={() => setShowSidebar(true)}
-            className="rounded-md p-2 flex items-center justify-center text-theme-text-secondary"
+            className="rounded-md p-2 flex items-center justify-center text-white"
           >
             <List className="h-6 w-6" />
           </button>

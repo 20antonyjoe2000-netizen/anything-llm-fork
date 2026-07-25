@@ -4,7 +4,9 @@ const pdfParseExtractor = require("./extractors/pdfParseExtractor");
 const EXTRACTORS = [pdftotextExtractor, pdfParseExtractor];
 
 const MIN_CHARS = parseInt(process.env.PDF_MIN_CHARS_FOR_OCR ?? "100", 10);
-const QUALITY_THRESHOLD = parseFloat(process.env.PDF_QUALITY_THRESHOLD ?? "0.4");
+const QUALITY_THRESHOLD = parseFloat(
+  process.env.PDF_QUALITY_THRESHOLD ?? "0.4"
+);
 function log(...args) {
   if (process.env.DEBUG_PDF === "true") console.log("[PDF]", ...args);
 }
@@ -23,7 +25,7 @@ function computeQualityScore(pages) {
 
   // wordDensity: words per 100 chars, normalised so ~12 words/100 = 1.0
   const words = allText.trim().split(/\s+/).filter(Boolean);
-  const wordDensity = Math.min((words.length / allText.length) * 100 / 12, 1);
+  const wordDensity = Math.min(((words.length / allText.length) * 100) / 12, 1);
 
   // avgWordLength: penalise very short (<2) or very long (>20) avg
   const avgLen = words.reduce((s, w) => s + w.length, 0) / (words.length || 1);
@@ -36,7 +38,7 @@ function computeQualityScore(pages) {
   const ne = nonEmpty.length || 1;
 
   // lineDensity: ~50 % non-empty lines is ideal prose-with-paragraphs
-  const lineDensity = Math.min((ne / total) / 0.5, 1);
+  const lineDensity = Math.min(ne / total / 0.5, 1);
 
   // bulletScore: any line that starts with a bullet/numbering marker
   const bulletLines = nonEmpty.filter((l) =>
@@ -61,13 +63,14 @@ function computeQualityScore(pages) {
   ).length;
   const tableScore = Math.min(tableLines / total / 0.1, 1);
 
-  const structureScore = (lineDensity + bulletScore + headingScore + tableScore) / 4;
+  const structureScore =
+    (lineDensity + bulletScore + headingScore + tableScore) / 4;
 
   return (
     printableRatio * 0.25 +
-    wordDensity * 0.20 +
+    wordDensity * 0.2 +
     avgWordLength * 0.15 +
-    structureScore * 0.40
+    structureScore * 0.4
   );
 }
 
@@ -162,7 +165,9 @@ async function extractPdfText(filePath, options = {}) {
     if (result.charCount < MIN_CHARS) {
       log(
         `method=${result.method} REJECTED reason=low_char_count(${result.charCount}<${MIN_CHARS})` +
-          ` quality=${result.qualityScore.toFixed(2)} elapsed=${result.elapsedMs}ms`
+          ` quality=${result.qualityScore.toFixed(2)} elapsed=${
+            result.elapsedMs
+          }ms`
       );
       if (!best || result.charCount > best.charCount) best = result;
       continue;
@@ -170,7 +175,11 @@ async function extractPdfText(filePath, options = {}) {
 
     if (result.qualityScore < QUALITY_THRESHOLD) {
       log(
-        `method=${result.method} REJECTED reason=low_quality(${result.qualityScore.toFixed(2)}<${QUALITY_THRESHOLD})` +
+        `method=${
+          result.method
+        } REJECTED reason=low_quality(${result.qualityScore.toFixed(
+          2
+        )}<${QUALITY_THRESHOLD})` +
           ` chars=${result.charCount} elapsed=${result.elapsedMs}ms`
       );
       if (!best || result.qualityScore > best.qualityScore) best = result;
@@ -179,7 +188,9 @@ async function extractPdfText(filePath, options = {}) {
 
     log(
       `method=${result.method} chars=${result.charCount}` +
-        ` quality=${result.qualityScore.toFixed(2)} elapsed=${result.elapsedMs}ms`
+        ` quality=${result.qualityScore.toFixed(2)} elapsed=${
+          result.elapsedMs
+        }ms`
     );
     return result;
   }

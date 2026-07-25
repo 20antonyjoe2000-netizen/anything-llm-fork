@@ -5,13 +5,19 @@ const Provider = require("./aibitat/providers/ai-provider");
 const ImportedPlugin = require("./imported");
 const { AgentFlows } = require("../agentFlows");
 const MCPCompatibilityLayer = require("../MCP");
+const { isEphemeralWorkspace } = require("../../utils/helpers/globalWorkspace");
 
 // This is a list of skills that are built-in and default enabled.
 const DEFAULT_SKILLS = [
   AgentPlugins.memory.name,
   AgentPlugins.docSummarizer.name,
   AgentPlugins.webScraping.name,
+  AgentPlugins.documentServerAgent.name,
 ];
+
+// Skills excluded from the ephemeral (global) workspace because they
+// persist state across chats, contradicting the temporary-chat invariant.
+const EPHEMERAL_DISABLED_SKILLS = new Set([AgentPlugins.memory.name]);
 
 /**
  * Configuration for agent skills that require availability checks and disabled sub-skill lists.
@@ -81,10 +87,20 @@ const WORKSPACE_AGENT = {
       role +=
         "\n\nWhen you need information from the user (URLs, file paths, preferences, choices, etc.), you MUST use the request-user-input tool. Do not ask questions in your text response - the user cannot reply to text. Only the tool can collect user input.";
 
+    const allSkills = await agentSkillsFromSystemSettings();
+    // Filter out skills that persist state across chats for ephemeral workspaces.
+    const ephemeralFiltered = isEphemeralWorkspace(workspace)
+      ? allSkills.filter(
+          (name) =>
+            !EPHEMERAL_DISABLED_SKILLS.has(name) &&
+            !EPHEMERAL_DISABLED_SKILLS.has(name.split("#")[0])
+        )
+      : allSkills;
+
     return {
       role,
       functions: [
-        ...(await agentSkillsFromSystemSettings()),
+        ...ephemeralFiltered,
         ...clarifyingQuestionsSkills,
         ...ImportedPlugin.activeImportedPlugins(),
         ...AgentFlows.activeFlowPlugins(),
@@ -132,8 +148,17 @@ async function agentSkillsFromSystemSettings() {
     []
   );
   DEFAULT_SKILLS.forEach((skill) => {
-    if (!_disabledDefaultSkills.includes(skill))
-      systemFunctions.push(AgentPlugins[skill].name);
+    if (!_disabledDefaultSkills.includes(skill)) {
+      // Multi-plugin (array) skills need their sub-tools emitted using the
+      // `parent#child` naming convention so #attachPlugins loads each one.
+      if (Array.isArray(AgentPlugins[skill].plugin)) {
+        for (const subPlugin of AgentPlugins[skill].plugin) {
+          systemFunctions.push(`${AgentPlugins[skill].name}#${subPlugin.name}`);
+        }
+      } else {
+        systemFunctions.push(AgentPlugins[skill].name);
+      }
+    }
   });
 
   // Load non-imported built-in skills that are configurable.

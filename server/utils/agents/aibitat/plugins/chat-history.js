@@ -1,5 +1,8 @@
 const { WorkspaceChats } = require("../../../../models/workspaceChats");
 const { WorkspaceThread } = require("../../../../models/workspaceThread");
+const {
+  isEphemeralWorkspace,
+} = require("../../../../utils/helpers/globalWorkspace");
 
 /**
  * Plugin to save chat history to AnythingLLM DB.
@@ -22,6 +25,13 @@ const chatHistory = {
         // pre-register a workspace chat ID to secure it in the DB
         aibitat.onMessage(async (message) => {
           if (message.from !== "USER") return;
+
+          // Ephemeral (global) workspace: never persist chat rows.
+          if (
+            isEphemeralWorkspace(aibitat.handlerProps.invocation?.workspace)
+          ) {
+            return;
+          }
 
           /**
            * If we don't have a tracked chat ID, we need to create a new one so we can upsert the response later.
@@ -62,6 +72,15 @@ const chatHistory = {
         aibitat.onMessage(async () => {
           try {
             if (aibitat._aborted) return;
+
+            // Ephemeral (global) workspace: never persist chat rows.
+            if (
+              isEphemeralWorkspace(aibitat.handlerProps.invocation?.workspace)
+            ) {
+              this._cleanup(aibitat);
+              return;
+            }
+
             const lastResponses = aibitat.chats.slice(-2);
             if (lastResponses.length !== 2) return;
             const [prev, last] = lastResponses;

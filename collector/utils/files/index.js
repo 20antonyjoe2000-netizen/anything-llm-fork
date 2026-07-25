@@ -22,6 +22,17 @@ const directUploadsFolder =
     : path.resolve(process.env.STORAGE_DIR, `direct-uploads`);
 
 /**
+ * The folder where original uploaded files are preserved so they can be
+ * served to users for download via the document-server agent tool.
+ * Only files processed through the normal upload flow are preserved
+ * (skipped for `parseOnly` DnD context files and `absolutePath` sync integrations).
+ */
+const originalDocumentsFolder =
+  process.env.NODE_ENV === "development"
+    ? path.resolve(__dirname, `../../../server/storage/original-documents`)
+    : path.resolve(process.env.STORAGE_DIR, `original-documents`);
+
+/**
  * Checks if a file is text by checking the mime type and then falling back to buffer inspection.
  * This way we can capture all the cases where the mime type is not known but still parseable as text
  * without having to constantly add new mime type overrides.
@@ -105,6 +116,48 @@ function createdDate(filepath) {
   } catch {
     return "unknown";
   }
+}
+
+/**
+ * Preserves a copy of the original uploaded file in `server/storage/original-documents/`
+ * so it can be served to users for download later via the document-server agent tool.
+ *
+ * Copy semantics (not move): the existing `trashFile(fullFilePath)` call in each
+ * converter still runs after this, deleting the hotdir copy. The original is
+ * preserved in storage as a separate copy.
+ *
+ * Skipped when:
+ *   - `options.absolutePath` is set (sync integrations own the source file)
+ *   - `options.parseOnly` is true (DnD chat files are ephemeral context)
+ *   - the source file does not exist on disk
+ *
+ * @param {Object} params
+ * @param {string} params.fullFilePath - Absolute path to the source file in hotdir.
+ * @param {string} params.filename - Base filename (without extension) for the stored copy.
+ * @param {string} params.dataId - UUID used to disambiguate copies with the same name.
+ * @param {Object} params.options - The processing options (parseOnly, absolutePath, etc.).
+ * @returns {string|null} Relative path (from server/storage/) of the preserved copy, or null when skipped.
+ */
+function preserveOriginalFile({
+  fullFilePath = "",
+  filename = "",
+  dataId = "",
+  options = {},
+}) {
+  if (options.absolutePath) return null;
+  if (options.parseOnly) return null;
+  if (!fs.existsSync(fullFilePath)) return null;
+
+  const ext = path.extname(fullFilePath);
+  if (!ext) return null;
+
+  if (!fs.existsSync(originalDocumentsFolder))
+    fs.mkdirSync(originalDocumentsFolder, { recursive: true });
+
+  const safeName = `${sanitizeFileName(filename)}-${dataId}${ext}`;
+  const dest = path.resolve(originalDocumentsFolder, safeName);
+  fs.copyFileSync(fullFilePath, dest);
+  return `original-documents/${safeName}`;
 }
 
 /**
@@ -245,10 +298,12 @@ module.exports = {
   isTextType,
   createdDate,
   writeToServerDocuments,
+  preserveOriginalFile,
   wipeCollectorStorage,
   normalizePath,
   isWithin,
   sanitizeFileName,
   documentsFolder,
   directUploadsFolder,
+  originalDocumentsFolder,
 };
