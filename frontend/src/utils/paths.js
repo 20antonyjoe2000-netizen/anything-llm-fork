@@ -23,6 +23,10 @@ export default {
   home: () => {
     return "/";
   },
+  documents: (type) => {
+    if (!type || type === "all") return "/documents";
+    return `/documents/${type}`;
+  },
   login: (noTry = false) => {
     return `/login${noTry ? "?nt=1" : ""}`;
   },

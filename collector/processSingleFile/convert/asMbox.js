@@ -62,6 +62,10 @@ async function asMbox({
       wordCount: content.split(" ").length,
       pageContent: content,
       token_count_estimate: tokenizeString(content),
+      documentType: metadata.documentType || "other",
+      department: metadata.department || "",
+      documentNumber: metadata.documentNumber || "",
+      issueDate: metadata.issueDate || "",
     };
 
     item++;

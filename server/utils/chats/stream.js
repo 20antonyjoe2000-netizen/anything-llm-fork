@@ -1,11 +1,20 @@
 const { v4: uuidv4 } = require("uuid");
 const { DocumentManager } = require("../DocumentManager");
+const { Document } = require("../../models/documents");
+const { safeJsonParse } = require("../../utils/http");
 const { WorkspaceChats } = require("../../models/workspaceChats");
 const { WorkspaceParsedFiles } = require("../../models/workspaceParsedFiles");
 const { getVectorDbClass, resolveProviderConnector } = require("../helpers");
 const { isEphemeralWorkspace } = require("../helpers/globalWorkspace");
 const { writeResponseChunk } = require("../helpers/chat/responses");
 const { grepAgents } = require("./agents");
+const { annotateSources } = require("../supersession/resolver");
+const {
+  MultiSourceAssembler,
+  enrichDocumentTypes,
+  assembleMultiSourceContext,
+  typeLabel,
+} = require("./multiSourceAssembler");
 const {
   grepCommand,
   VALID_COMMANDS,
@@ -225,9 +234,65 @@ async function streamChatWithWorkspace(
   contextTexts = [...contextTexts, ...filledSources.contextTexts];
   sources = [...sources, ...vectorSearchResults.sources];
 
+  // Enrich sources with stable document identity and page metadata.
+  const needsLookup = sources.some((s) => !s.workspaceDocId);
+  let docTitleMap = null;
+  if (needsLookup) {
+    const wsDocs = await Document.forWorkspace(workspace.id);
+    docTitleMap = new Map();
+    for (const doc of wsDocs) {
+      const meta = safeJsonParse(doc.metadata, {}) || {};
+      const title = meta.title;
+      if (!title) continue;
+      if (docTitleMap.has(title)) {
+        // Title collision — mark ambiguous, never silently pick one.
+        docTitleMap.set(title, "__AMBIGUOUS__");
+      } else {
+        docTitleMap.set(title, doc.docId);
+      }
+    }
+  }
+  for (const source of sources) {
+    source.pageNumber = source.pageNumber || null;
+    if (!source.workspaceDocId && docTitleMap) {
+      const matched = docTitleMap.get(source.title);
+      if (matched && matched !== "__AMBIGUOUS__") {
+        source.workspaceDocId = matched;
+        source.workspaceSlug = workspace.slug;
+      }
+    } else if (source.workspaceDocId) {
+      source.workspaceSlug = workspace.slug;
+    }
+  }
+
+  // Supersession resolution: annotate sources with status metadata
+  // and optionally expand with successor document chunks.
+  // Store the query for the resolver's expansion re-query.
+  workspace._lastQuery = updatedMessage;
+  const supersessionResult = await annotateSources({
+    sources,
+    workspace,
+    mode: "current",
+    LLMConnector,
+  });
+  sources = supersessionResult.sources;
+
+  // Multi-source context assembly: rebalance sources by evidence role
+  // to prevent any single document type from overwhelming the prompt.
+  if (await MultiSourceAssembler.isEnabled()) {
+    await enrichDocumentTypes(sources, workspace);
+    sources = assembleMultiSourceContext(sources).sources;
+  }
+
+  // Rebuild contextTexts from all current sources (pins + parsed + vector + expanded).
+  // Prefer full `pageContent` for pinned/parsed docs (s.text is truncated to 1000 chars);
+  // guard against `undefined` text from curateSources (omits falsy text).
+  contextTexts = sources.map((s) => s.pageContent || s.text || "");
+
   // If no context chunks are found from search, backfill, or pins -  do not
-  // let the LLM try to hallucinate a response or use general knowledge and exit early
-  if (contextTexts.length === 0) {
+  // let the LLM try to hallucinate a response or use general knowledge and exit early.
+  // Also guard against all-empty/whitespace entries (falsey text from curateSources).
+  if (contextTexts.length === 0 || contextTexts.every((t) => !t || !t.trim())) {
     const textResponse =
       workspace?.queryRefusalResponse ??
       "There is no relevant information in this workspace to answer your query.";
@@ -272,6 +337,57 @@ async function streamChatWithWorkspace(
   if (contextTexts.length > 0) {
     contextInstruction =
       "\n\nCRITICAL INSTRUCTION: You MUST answer the user's question using ONLY the Context information provided below. Never use outside knowledge. If the answer cannot be found in the Context, respond with 'I don't have enough information to answer that question based on the available documents.' Format the Context data for readability, but do not add any information not present in it.";
+
+    // Numbered source list for inline [N] citations.
+    // sources[] already excludes backfilled history sources (line 228 uses
+    // vectorSearchResults.sources) so these numbers are the user-facing
+    // citation references.
+    const sourceList = sources
+      .map((src, idx) => {
+        const docType = src.documentType ?? src.supersession?.documentType;
+        const typeTag = docType ? ` (${typeLabel(docType)})` : "";
+        const page = src.pageNumber ? ` — Page ${src.pageNumber}` : "";
+        const status = src.supersession?.displayStatus;
+        const statusTag =
+          status === "SUPERSEDED"
+            ? ` — SUPERSEDED (replaced by ${
+                src.supersession.supersededByDocIds.length > 0
+                  ? "a newer version"
+                  : "a newer instruction"
+              })`
+            : status === "CURRENT"
+              ? " — CURRENT"
+              : "";
+        return `[${idx + 1}]${typeTag} ${src.title}${page}${statusTag}`;
+      })
+      .join("\n");
+    contextInstruction +=
+      `\n\nWhen you reference information from the context, cite sources ` +
+      `using [1], [2], etc. corresponding to the numbered sources below. ` +
+      `Place the citation number immediately after the relevant ` +
+      `statement. Use the source numbers exactly as shown below.\n` +
+      sourceList;
+
+    // Supersession authority guidance — only when superseded sources exist
+    const hasSuperseded = sources.some(
+      (s) => s.supersession?.displayStatus === "SUPERSEDED"
+    );
+    if (hasSuperseded) {
+      contextInstruction +=
+        `\n\nSUPERSESSION GUIDANCE: Some sources above are marked SUPERSEDED. ` +
+        `These are historical versions replaced by newer instructions. ` +
+        `When both a current and superseded instruction on the same topic ` +
+        `are present, base your answer on the document marked CURRENT. ` +
+        `Treat SUPERSEDED content as historical context only. ` +
+        `If the question asks about history, prior policy, or what changed, ` +
+        `cite both versions and compare them explicitly. ` +
+        `Never present a superseded instruction as the authoritative current rule. ` +
+        `When answering from a source marked CURRENT, state the authority naturally ` +
+        `(e.g., "According to the current verified Circular 31/2026…"). ` +
+        `Avoid repeating the status label verbatim. When comparing current and ` +
+        `historical sources, explicitly distinguish "current" from "historical" ` +
+        `and never imply obsolete guidance is current.`;
+    }
   }
 
   const messages = await LLMConnector.compressMessages(

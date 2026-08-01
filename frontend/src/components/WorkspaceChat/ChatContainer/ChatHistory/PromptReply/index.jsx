@@ -4,6 +4,8 @@ import { Warning } from "@phosphor-icons/react";
 import renderMarkdown from "@/utils/chat/markdown";
 import DOMPurify from "@/utils/chat/purify";
 import Citations from "../Citation";
+import AnswerBanner from "../AnswerBanner";
+import AnswerFootnotes from "../AnswerFootnotes";
 import {
   THOUGHT_REGEX_CLOSE,
   THOUGHT_REGEX_COMPLETE,
@@ -41,11 +43,13 @@ const PromptReply = ({ uuid, reply, pending, error, sources = [] }) => {
   return (
     <div key={uuid} className="flex justify-start w-full">
       <div className="py-4 pl-0 pr-4 flex flex-col w-full">
+        <AnswerBanner sources={sources} />
         <RenderAssistantChatContent
           key={`${uuid}-prompt-reply-content`}
           message={reply}
           messageId={uuid}
         />
+        <AnswerFootnotes sources={sources} />
         <Citations sources={sources} />
       </div>
     </div>

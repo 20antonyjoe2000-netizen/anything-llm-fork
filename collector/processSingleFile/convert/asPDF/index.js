@@ -25,7 +25,9 @@ async function asPdf({
   const pageContent = [];
   const textDocs = await pdfLoader.load();
   console.log(
-    `  ✓ Text extraction: ${textDocs.length} pages from ${pdfLoader.filePath} [${((Date.now() - extractStart) / 1000).toFixed(1)}s]`
+    `  ✓ Text extraction: ${textDocs.length} pages from ${
+      pdfLoader.filePath
+    } [${((Date.now() - extractStart) / 1000).toFixed(1)}s]`
   );
 
   // Build per-page text map from direct extraction
@@ -40,7 +42,10 @@ async function asPdf({
   const ocrStart = Date.now();
   const ocrByPage = await ocrLoader.fullPageOCRPdf(fullFilePath);
   console.log(
-    `  ✓ OCR: ${ocrByPage.size} pages [${((Date.now() - ocrStart) / 1000).toFixed(1)}s]`
+    `  ✓ OCR: ${ocrByPage.size} pages [${(
+      (Date.now() - ocrStart) /
+      1000
+    ).toFixed(1)}s]`
   );
   const mergeStart = Date.now();
 
@@ -66,7 +71,10 @@ async function asPdf({
       if (chosen.trim().length > 0) pageContent.push(chosen);
     }
     console.log(
-      `  ✓ Merge: ${pageContent.length} pages with content [${((Date.now() - mergeStart) / 1000).toFixed(1)}s]`
+      `  ✓ Merge: ${pageContent.length} pages with content [${(
+        (Date.now() - mergeStart) /
+        1000
+      ).toFixed(1)}s]`
     );
   }
 
@@ -120,6 +128,10 @@ async function asPdf({
     pageContent: content,
     token_count_estimate: tokenizeString(content),
     originalFilePath,
+    documentType: metadata.documentType || "other",
+    department: metadata.department || "",
+    documentNumber: metadata.documentNumber || "",
+    issueDate: metadata.issueDate || "",
   };
 
   const document = writeToServerDocuments({

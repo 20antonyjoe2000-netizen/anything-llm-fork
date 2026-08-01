@@ -1,5 +1,6 @@
 const { liveSyncEndpoints } = require("./liveSync");
 const { importedAgentPluginEndpoints } = require("./imported-agent-plugins");
+const { supersessionResolutionEndpoints } = require("./supersessionResolution");
 
 // All endpoints here are not stable and can move around - have breaking changes
 // or are opt-in features that are not fully released.
@@ -7,6 +8,7 @@ const { importedAgentPluginEndpoints } = require("./imported-agent-plugins");
 function experimentalEndpoints(router) {
   liveSyncEndpoints(router);
   importedAgentPluginEndpoints(router);
+  supersessionResolutionEndpoints(router);
 }
 
 module.exports = { experimentalEndpoints };

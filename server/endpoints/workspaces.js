@@ -937,8 +937,17 @@ function workspaceEndpoints(app) {
           return;
         }
 
-        const { success, reason, documents } =
-          await Collector.processDocument(originalname);
+        let uploadMetadata = {};
+        try {
+          if (request.body?.metadata)
+            uploadMetadata = JSON.parse(request.body.metadata);
+        } catch {
+          uploadMetadata = {};
+        }
+        const { success, reason, documents } = await Collector.processDocument(
+          originalname,
+          uploadMetadata
+        );
         if (!success || documents?.length === 0) {
           response.status(500).json({ success: false, error: reason }).end();
           return;

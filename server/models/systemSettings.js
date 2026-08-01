@@ -36,7 +36,7 @@ function mergeStringField(target, source, fieldName, validator = null) {
 const SystemSettings = {
   /** A default system prompt that is used when no other system prompt is set or available to the function caller. */
   saneDefaultSystemPrompt:
-    "You are a document-based Q&A assistant. Answer the user's question using ONLY the provided Context information below. Do not use any external knowledge or general information. If the Context does not contain enough information to answer the question, state that clearly rather than fabricating an answer. You may format and present the Context information for readability.",
+    "You are a document-based Q&A assistant. Answer the user's question using ONLY the provided Context information below. Do not use any external knowledge or general information. If the Context does not contain enough information to answer the question, state that clearly rather than fabricating an answer. You may format and present the Context information for readability. When you reference information from the provided context, cite sources using [1], [2], etc. notation corresponding to the numbered sources. Place the citation number immediately after the relevant statement.",
   protectedFields: ["multi_user_mode", "hub_api_key", "onboarding_complete"],
   publicFields: [
     "footer_data",
@@ -65,6 +65,8 @@ const SystemSettings = {
     "meta_page_favicon",
     "memory_enabled",
     "memory_auto_extraction",
+    "supersession_resolution",
+    "multi_source_assembler",
   ],
   supportedFields: [
     "logo_filename",
@@ -74,6 +76,8 @@ const SystemSettings = {
 
     "text_splitter_chunk_size",
     "text_splitter_chunk_overlap",
+    "supersession_resolution",
+    "multi_source_assembler",
     "agent_search_provider",
     "default_agent_skills",
     "disabled_agent_skills",
@@ -414,6 +418,18 @@ const SystemSettings = {
       if (typeof update === "boolean")
         return update === true ? "enabled" : "disabled";
       if (!["enabled", "disabled"].includes(update)) return "disabled";
+      return String(update);
+    },
+    supersession_resolution: (update) => {
+      if (typeof update === "boolean")
+        return update === true ? "enabled" : "disabled";
+      if (!["enabled", "disabled"].includes(update)) return "enabled";
+      return String(update);
+    },
+    multi_source_assembler: (update) => {
+      if (typeof update === "boolean")
+        return update === true ? "enabled" : "disabled";
+      if (!["enabled", "disabled"].includes(update)) return "enabled";
       return String(update);
     },
     meta_page_title: (newTitle) => {
@@ -1072,6 +1088,9 @@ const SystemSettings = {
       experimental_live_file_sync:
         (await SystemSettings.get({ label: "experimental_live_file_sync" }))
           ?.value === "enabled",
+      multi_source_assembler:
+        (await SystemSettings.get({ label: "multi_source_assembler" }))
+          ?.value !== "disabled",
     };
   },
 

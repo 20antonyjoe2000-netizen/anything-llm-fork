@@ -97,6 +97,7 @@ class LanceDb extends VectorDatabase {
     topN = 4,
     similarityThreshold = 0.25,
     filterIdentifiers = [],
+    includeDocIds = null,
   }) {
     const reranker = new NativeEmbeddingReranker();
     const collection = await client.openTable(namespace);
@@ -124,8 +125,12 @@ class LanceDb extends VectorDatabase {
       10,
       Math.min(50, Math.ceil(totalEmbeddings * 0.1))
     );
-    const vectorSearchResults = await collection
-      .vectorSearch(queryVector)
+    let searchBuilder = collection.vectorSearch(queryVector);
+    if (includeDocIds && Array.isArray(includeDocIds) && includeDocIds.length > 0) {
+      const idList = includeDocIds.map((id) => `'${id}'`).join(",");
+      searchBuilder = searchBuilder.where(`docId IN (${idList})`);
+    }
+    const vectorSearchResults = await searchBuilder
       .distanceType("cosine")
       .limit(searchLimit)
       .toArray();
@@ -180,6 +185,7 @@ class LanceDb extends VectorDatabase {
     similarityThreshold = 0.25,
     topN = 4,
     filterIdentifiers = [],
+    includeDocIds = null,
   }) {
     const collection = await client.openTable(namespace);
     const result = {
@@ -188,8 +194,12 @@ class LanceDb extends VectorDatabase {
       scores: [],
     };
 
-    const response = await collection
-      .vectorSearch(queryVector)
+    let searchBuilder = collection.vectorSearch(queryVector);
+    if (includeDocIds && Array.isArray(includeDocIds) && includeDocIds.length > 0) {
+      const idList = includeDocIds.map((id) => `'${id}'`).join(",");
+      searchBuilder = searchBuilder.where(`docId IN (${idList})`);
+    }
+    const response = await searchBuilder
       .distanceType("cosine")
       .limit(topN)
       .toArray();
@@ -356,13 +366,36 @@ class LanceDb extends VectorDatabase {
         chunkHeaderMeta: TextSplitter.buildHeaderMeta(metadata),
         chunkPrefix: EmbedderEngine?.embeddingPrefix,
       });
-      const textChunks = await textSplitter.splitText(pageContent);
+      // Page-aware chunking: split by \f (form feed), chunk each page separately.
+      const pages = pageContent.split("\f").filter((p) => p.trim());
+      const allChunks = [];
+      const allPages = [];
+      if (pages.length > 1) {
+        for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
+          const pageText = pages[pageIdx];
+          if (!pageText.trim()) continue;
+          const pageChunks = await textSplitter.splitText(pageText);
+          for (const chunk of pageChunks) {
+            allChunks.push(chunk);
+            allPages.push(pageIdx + 1);
+          }
+        }
+        this.logger(
+          "Snippets created from",
+          pages.length,
+          "pages:",
+          allChunks.length
+        );
+      } else {
+        const textChunks = await textSplitter.splitText(pageContent);
+        allChunks.push(...textChunks);
+        this.logger("Snippets created from document:", allChunks.length);
+      }
 
-      this.logger("Snippets created from document:", textChunks.length);
       const documentVectors = [];
       const vectors = [];
       const submissions = [];
-      const vectorValues = await EmbedderEngine.embedChunks(textChunks);
+      const vectorValues = await EmbedderEngine.embedChunks(allChunks);
 
       if (!!vectorValues && vectorValues.length > 0) {
         for (const [i, vector] of vectorValues.entries()) {
@@ -372,7 +405,11 @@ class LanceDb extends VectorDatabase {
             // [DO NOT REMOVE]
             // LangChain will be unable to find your text if you embed manually and dont include the `text` key.
             // https://github.com/hwchase17/langchainjs/blob/2def486af734c0ca87285a48f1a04c057ab74bdf/langchain/src/vectorstores/pinecone.ts#L64
-            metadata: { ...metadata, text: textChunks[i] },
+            metadata: {
+              ...metadata,
+              pageNumber: allPages.length > 0 ? allPages[i] : null,
+              text: allChunks[i],
+            },
           };
 
           vectors.push(vectorRecord);
@@ -415,6 +452,7 @@ class LanceDb extends VectorDatabase {
     topN = 4,
     filterIdentifiers = [],
     rerank = false,
+    includeDocIds = null,
   }) {
     if (!namespace || !input || !LLMConnector)
       throw new Error("Invalid request to performSimilaritySearch.");
@@ -438,6 +476,7 @@ class LanceDb extends VectorDatabase {
           similarityThreshold,
           topN,
           filterIdentifiers,
+          includeDocIds,
         })
       : await this.similarityResponse({
           client,
@@ -446,6 +485,7 @@ class LanceDb extends VectorDatabase {
           similarityThreshold,
           topN,
           filterIdentifiers,
+          includeDocIds,
         });
 
     const { contextTexts, sourceDocuments } = result;

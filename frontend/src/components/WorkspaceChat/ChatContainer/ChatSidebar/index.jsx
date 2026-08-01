@@ -72,6 +72,17 @@ export function useDocumentsSidebar() {
   };
 }
 
+export function usePDFViewerSidebar() {
+  const { activeSidebar, sidebarData, openSidebar, closeSidebar } =
+    useContext(ChatSidebarContext);
+  return {
+    sidebarOpen: activeSidebar === "pdfViewer",
+    pdfInfo: activeSidebar === "pdfViewer" ? sidebarData : null,
+    openPDFViewer: (info) => openSidebar("pdfViewer", info),
+    closeSidebar,
+  };
+}
+
 /**
  * Reusable animation wrapper for right-side chat panels.
  * Uses a fixed-width wrapper + GPU-composited translateX so opening/closing

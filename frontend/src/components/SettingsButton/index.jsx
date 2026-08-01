@@ -20,10 +20,7 @@ export default function SettingsButton() {
           data-tooltip-id="footer-item"
           data-tooltip-content="Back to workspaces"
         >
-          <ArrowUUpLeft
-            className="h-5 w-5 text-white"
-            weight="fill"
-          />
+          <ArrowUUpLeft className="h-5 w-5 text-white" weight="fill" />
         </Link>
       </div>
     );
@@ -37,10 +34,7 @@ export default function SettingsButton() {
         data-tooltip-id="footer-item"
         data-tooltip-content="Open settings"
       >
-        <Wrench
-          className="h-5 w-5 text-white"
-          weight="fill"
-        />
+        <Wrench className="h-5 w-5 text-white" weight="fill" />
       </Link>
     </div>
   );

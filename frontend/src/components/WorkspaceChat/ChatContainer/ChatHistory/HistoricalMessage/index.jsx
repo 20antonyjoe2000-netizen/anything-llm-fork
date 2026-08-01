@@ -3,6 +3,9 @@ import { Info, Warning } from "@phosphor-icons/react";
 import Actions from "./Actions";
 import renderMarkdown from "@/utils/chat/markdown";
 import Citations from "../Citation";
+import InlineCitations from "../InlineCitations";
+import AnswerBanner from "../AnswerBanner";
+import AnswerFootnotes from "../AnswerFootnotes";
 import { v4 } from "uuid";
 import DOMPurify from "@/utils/chat/purify";
 import { EditMessageForm, useEditMessage } from "./Actions/EditMessage";
@@ -108,6 +111,7 @@ const HistoricalMessage = ({
                 role={role}
                 message={message}
                 messageId={uuid}
+                sources={sources}
               />
               <ChatAttachments attachments={attachments} />
             </TruncatableContent>
@@ -147,8 +151,14 @@ const HistoricalMessage = ({
           />
         ) : (
           <div className="break-words">
+            <AnswerBanner sources={sources} />
             <HistoricalClarifyingQuestions surveys={clarifyingQuestions} />
-            <RenderChatContent role={role} message={message} messageId={uuid} />
+            <RenderChatContent
+              role={role}
+              message={message}
+              messageId={uuid}
+              sources={sources}
+            />
             {isRefusalMessage && (
               <Link
                 data-tooltip-id="query-refusal-info"
@@ -188,6 +198,7 @@ const HistoricalMessage = ({
             metrics={metrics}
           />
         </div>
+        {role === "assistant" && <AnswerFootnotes sources={sources} />}
         {role === "assistant" && <Citations sources={sources} />}
       </div>
     </div>
@@ -297,8 +308,21 @@ function TruncatableContent({ children }) {
   );
 }
 
+function sourceSignature(sources) {
+  return (sources || [])
+    .map(
+      (s) =>
+        `${s.id ?? ""}:${s.pageNumber ?? ""}:${s.workspaceDocId ?? ""}:${
+          s.supersession?.displayStatus ?? ""
+        }:${s.supersession?.reason ?? ""}:${
+          s.supersession?.ambiguous ? "amb" : ""
+        }`
+    )
+    .join("|");
+}
+
 const RenderChatContent = memo(
-  ({ role, message, messageId }) => {
+  ({ role, message, messageId, sources }) => {
     // If the message is not from the assistant, we can render it directly
     // as normal since the user cannot think (lol)
     if (role !== "assistant")
@@ -337,12 +361,14 @@ const RenderChatContent = memo(
         {thoughtChain && (
           <ThoughtChainComponent content={thoughtChain} messageId={messageId} />
         )}
-        <span
-          className="flex flex-col gap-y-1 text-white light:text-slate-900"
-          dangerouslySetInnerHTML={{
-            __html: DOMPurify.sanitize(renderMarkdown(msgToRender)),
-          }}
-        />
+        <InlineCitations sources={sources}>
+          <span
+            className="flex flex-col gap-y-1 text-white light:text-slate-900"
+            dangerouslySetInnerHTML={{
+              __html: DOMPurify.sanitize(renderMarkdown(msgToRender)),
+            }}
+          />
+        </InlineCitations>
       </>
     );
   },
@@ -350,7 +376,8 @@ const RenderChatContent = memo(
     return (
       prevProps.role === nextProps.role &&
       prevProps.message === nextProps.message &&
-      prevProps.messageId === nextProps.messageId
+      prevProps.messageId === nextProps.messageId &&
+      sourceSignature(prevProps.sources) === sourceSignature(nextProps.sources)
     );
   }
 );

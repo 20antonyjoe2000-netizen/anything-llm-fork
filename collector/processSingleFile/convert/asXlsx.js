@@ -83,6 +83,10 @@ async function asXlsx({
         wordCount: totalWordCount,
         pageContent: combinedContent,
         token_count_estimate: tokenizeString(combinedContent),
+        documentType: metadata.documentType || "other",
+        department: metadata.department || "",
+        documentNumber: metadata.documentNumber || "",
+        issueDate: metadata.issueDate || "",
       };
 
       const document = writeToServerDocuments({
@@ -123,6 +127,10 @@ async function asXlsx({
           wordCount: wordCount,
           pageContent: content,
           token_count_estimate: tokenizeString(content),
+          documentType: metadata.documentType || "other",
+          department: metadata.department || "",
+          documentNumber: metadata.documentNumber || "",
+          issueDate: metadata.issueDate || "",
         };
 
         const document = writeToServerDocuments({

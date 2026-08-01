@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { isMobile } from "react-device-detect";
 import { useTranslation } from "react-i18next";
 import { X } from "@phosphor-icons/react";
@@ -10,6 +10,8 @@ import MobileCitationModal from "./MobileCitationModal";
 import SourceItem from "./SourceItem";
 import ChatSidebar, { useSourcesSidebar } from "../ChatSidebar";
 
+const FOCUS_CITATION_EVENT = "anythingllm:focus-citation";
+
 // Re-export for backward compat with existing imports
 export { useSourcesSidebar } from "../ChatSidebar";
 
@@ -17,8 +19,84 @@ export default function SourcesSidebar() {
   const { sources, sidebarOpen, closeSidebar } = useSourcesSidebar();
   const { t } = useTranslation();
   const [selectedSource, setSelectedSource] = useState(null);
+  const [focusedCitation, setFocusedCitation] = useState(null);
+  const pendingTargetRef = useRef(null);
+  const containerRef = useRef(null);
 
   const combined = combineLikeSources(sources);
+
+  /** Find grouped source that contains the given chunk id. */
+  const findGroupedByChunkId = useCallback(
+    (chunkId) => {
+      if (!chunkId) return null;
+      for (const group of combined) {
+        if (group.chunks?.some((c) => c.id === chunkId)) return group;
+      }
+      return null;
+    },
+    [combined]
+  );
+
+  useEffect(() => {
+    function onFocusCitation(e) {
+      const {
+        sourceId,
+        workspaceDocId: _wsId,
+        pageNumber: _pg,
+        citationIndex,
+      } = e.detail || {};
+      if (!sourceId) return;
+
+      // Open sidebar if not already open
+      // (we don't have openSidebar access here without additional hook;
+      //  the InlineCitations component already calls openSidebar before
+      //  dispatching the event, so the sidebar should already be open.)
+
+      // Store pending target — may be resolved after sidebar mounts
+      pendingTargetRef.current = { sourceId, citationIndex };
+
+      // Find grouped source containing this chunk
+      const group = findGroupedByChunkId(sourceId);
+      if (group) {
+        setFocusedCitation({ sourceId, citationIndex });
+        // Scroll the SourceItem into view
+        setTimeout(() => {
+          const el = document.querySelector(
+            `[data-source-chunk-id="${sourceId}"]`
+          );
+          if (el) {
+            const card = el.closest("[data-source-title]");
+            card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }, 100);
+      }
+    }
+
+    window.addEventListener(FOCUS_CITATION_EVENT, onFocusCitation);
+    return () =>
+      window.removeEventListener(FOCUS_CITATION_EVENT, onFocusCitation);
+  }, [findGroupedByChunkId]);
+
+  // If the sidebar opens with a pending target (fired before mount),
+  // resolve it now.
+  useEffect(() => {
+    if (!sidebarOpen || !pendingTargetRef.current) return;
+    const { sourceId, citationIndex } = pendingTargetRef.current;
+    pendingTargetRef.current = null;
+    const group = findGroupedByChunkId(sourceId);
+    if (group) {
+      setFocusedCitation({ sourceId, citationIndex });
+      setTimeout(() => {
+        const el = document.querySelector(
+          `[data-source-chunk-id="${sourceId}"]`
+        );
+        if (el) {
+          const card = el.closest("[data-source-title]");
+          card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }, 150);
+    }
+  }, [sidebarOpen, findGroupedByChunkId]);
 
   if (isMobile) {
     return (
@@ -41,6 +119,7 @@ export default function SourcesSidebar() {
         <div
           className="ml-4 w-[350px] bg-zinc-900 light:bg-white light:border-2 light:border-slate-300 md:rounded-[16px] p-4 flex flex-col gap-4 overflow-hidden mt-[72px]"
           style={{ maxHeight: "calc(100% - 88px)" }}
+          ref={containerRef}
         >
           <div className="flex items-start justify-between">
             <p className="font-medium text-base leading-6 text-white light:text-slate-900">
@@ -60,6 +139,8 @@ export default function SourcesSidebar() {
                 key={source.title || idx}
                 source={source}
                 onClick={() => setSelectedSource(source)}
+                focusedCitation={focusedCitation}
+                onCitationFocus={(_chunkId) => setFocusedCitation(null)}
               />
             ))}
           </div>

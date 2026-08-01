@@ -3,6 +3,7 @@ import { baseHeaders, safeJsonParse } from "@/utils/request";
 import DataConnector from "./dataConnector";
 import LiveDocumentSync from "./experimental/liveSync";
 import AgentPlugins from "./experimental/agentPlugins";
+import SupersessionResolution from "./experimental/supersessionResolution";
 import SystemPromptVariable from "./systemPromptVariable";
 
 const System = {
@@ -893,6 +894,7 @@ const System = {
   experimentalFeatures: {
     liveSync: LiveDocumentSync,
     agentPlugins: AgentPlugins,
+    supersessionResolution: SupersessionResolution,
   },
   promptVariables: SystemPromptVariable,
 };
