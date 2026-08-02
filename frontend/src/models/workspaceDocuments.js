@@ -36,6 +36,33 @@ const WorkspaceDocuments = {
   },
 
   /**
+   * Ask the server to suggest library metadata (documentType, department,
+   * documentNumber, issueDate) by analyzing the first pages of the document.
+   * @param {string} workspaceSlug
+   * @param {string} docId
+   * @returns {Promise<{documentType:string, department:string, documentNumber:string, issueDate:string, source:string}|null>}
+   */
+  suggestMetadata: async function (workspaceSlug, docId) {
+    return await fetch(
+      `${API_BASE}/workspace/${encodeURIComponent(
+        workspaceSlug
+      )}/documents/${encodeURIComponent(docId)}/suggest-metadata`,
+      {
+        method: "POST",
+        headers: baseHeaders(),
+      }
+    )
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to suggest metadata");
+        return res.json();
+      })
+      .catch((e) => {
+        console.error("Suggest metadata failed:", e);
+        return null;
+      });
+  },
+
+  /**
    * Download the original uploaded file for a workspace document.
    * @param {string} workspaceSlug
    * @param {string} docId

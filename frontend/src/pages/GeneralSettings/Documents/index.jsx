@@ -93,6 +93,8 @@ export default function DocumentsSettings() {
     issueDate: "",
   });
   const [editingDoc, setEditingDoc] = useState(null);
+  const [editingAutoSuggest, setEditingAutoSuggest] = useState(false);
+  const [autoClassifyQueue, setAutoClassifyQueue] = useState([]);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [bulkModel, setBulkModel] = useState({
     documentType: "",
@@ -100,11 +102,14 @@ export default function DocumentsSettings() {
   });
   const [showBulkConfirm, setShowBulkConfirm] = useState(false);
   const activeUploads = useRef(0);
+  const documentsRef = useRef([]);
 
   const fetchDocuments = useCallback(async () => {
     const docs = await WorkspaceDocuments.list(GLOBAL_WORKSPACE_SLUG);
+    documentsRef.current = docs;
     setDocuments(docs);
     setLoading(false);
+    return docs;
   }, []);
 
   useEffect(() => {
@@ -119,11 +124,34 @@ export default function DocumentsSettings() {
     }));
   }, []);
 
+  // Drain the auto-classify queue: open one EditMetadataModal at a time.
+  // The next modal opens after the current one is saved or closed.
+  useEffect(() => {
+    if (editingDoc !== null) return;
+    if (autoClassifyQueue.length === 0) return;
+    const [nextDoc, ...rest] = autoClassifyQueue;
+    setAutoClassifyQueue(rest);
+    setEditingDoc(nextDoc);
+    setEditingAutoSuggest(true);
+  }, [autoClassifyQueue, editingDoc]);
+
+  const pendingAutoClassify = useRef([]);
+
   const finishUpload = useCallback(
-    (uid) => {
+    (uid, location = null) => {
       activeUploads.current--;
+      if (location) pendingAutoClassify.current.push(location);
       if (activeUploads.current === 0) {
-        fetchDocuments();
+        const locations = pendingAutoClassify.current;
+        pendingAutoClassify.current = [];
+        fetchDocuments().then((docs) => {
+          const matched = (docs || []).filter((d) =>
+            locations.includes(d.docpath)
+          );
+          if (matched.length > 0) {
+            setAutoClassifyQueue((prev) => [...prev, ...matched]);
+          }
+        });
       }
       setTimeout(() => {
         setProgressItems((prev) => {
@@ -181,14 +209,17 @@ export default function DocumentsSettings() {
         } else if (finalStatus.status === "complete") {
           showToast(`${item.file.name} uploaded and embedded`, "success");
         }
-        finishUpload(item.uid);
+        finishUpload(item.uid, finalStatus.location);
       };
 
       xhr.onload = () => {
         try {
           const data = JSON.parse(xhr.responseText);
           if (xhr.status >= 200 && xhr.status < 300 && data.success !== false) {
-            handleDone({ status: "complete" });
+            handleDone({
+              status: "complete",
+              location: data?.document?.location || null,
+            });
           } else {
             handleDone({ status: "failed" }, data.error || "Upload failed");
           }
@@ -574,9 +605,14 @@ export default function DocumentsSettings() {
             <EditMetadataModal
               doc={editingDoc}
               allDocs={documents}
-              onClose={() => setEditingDoc(null)}
+              autoSuggest={editingAutoSuggest}
+              onClose={() => {
+                setEditingDoc(null);
+                setEditingAutoSuggest(false);
+              }}
               onSaved={() => {
                 setEditingDoc(null);
+                setEditingAutoSuggest(false);
                 fetchDocuments();
               }}
               DOC_TYPES={DOC_TYPES}
@@ -872,7 +908,14 @@ function SelectedCircular({ docId, allDocs, onRemove }) {
   );
 }
 
-function EditMetadataModal({ doc, allDocs, onClose, onSaved, DOC_TYPES }) {
+function EditMetadataModal({
+  doc,
+  allDocs,
+  onClose,
+  onSaved,
+  DOC_TYPES,
+  autoSuggest,
+}) {
   const [form, setForm] = useState({
     documentType: doc.documentType || "other",
     department: doc.department || "",
@@ -883,8 +926,51 @@ function EditMetadataModal({ doc, allDocs, onClose, onSaved, DOC_TYPES }) {
     verifiedCurrent: doc.verifiedCurrent || false,
   });
   const [saving, setSaving] = useState(false);
+  const [suggesting, setSuggesting] = useState(!!autoSuggest);
+  const [suggestApplied, setSuggestApplied] = useState(false);
+  const [suggestFailed, setSuggestFailed] = useState(false);
+  const dirtyRef = useRef(new Set());
 
   const isCircular = form.documentType === "circular";
+
+  // When auto-opened after upload, fetch LLM/regex suggestions and pre-fill
+  // only the fields the user has not already edited.
+  useEffect(() => {
+    if (!autoSuggest) return;
+    let alive = true;
+    WorkspaceDocuments.suggestMetadata(GLOBAL_WORKSPACE_SLUG, doc.docId)
+      .then((res) => {
+        if (!alive) return;
+        setSuggesting(false);
+        if (!res) {
+          setSuggestFailed(true);
+          return;
+        }
+        setForm((prev) => {
+          const next = { ...prev };
+          if (!dirtyRef.current.has("documentType") && res.documentType)
+            next.documentType = res.documentType;
+          if (!dirtyRef.current.has("department") && res.department)
+            next.department = res.department;
+          if (!dirtyRef.current.has("documentNumber") && res.documentNumber)
+            next.documentNumber = res.documentNumber;
+          if (!dirtyRef.current.has("issueDate") && res.issueDate)
+            next.issueDate = res.issueDate;
+          return next;
+        });
+        setSuggestApplied(true);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setSuggesting(false);
+        setSuggestFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [autoSuggest, doc.docId]);
+
+  const markDirty = (field) => dirtyRef.current.add(field);
 
   const circularCandidates = (allDocs || []).filter(
     (d) =>
@@ -940,9 +1026,44 @@ function EditMetadataModal({ doc, allDocs, onClose, onSaved, DOC_TYPES }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div className="bg-theme-bg-primary border border-theme-modal-border rounded-xl p-5 w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
-        <p className="text-sm font-semibold text-theme-text-primary mb-4">
-          Edit Classification
-        </p>
+        <div className="flex items-center justify-between mb-4">
+          <p className="text-sm font-semibold text-theme-text-primary">
+            Edit Classification
+          </p>
+          {suggesting && (
+            <div className="flex items-center gap-1.5 text-xs text-theme-text-secondary">
+              <CircleNotch className="w-3.5 h-3.5 animate-spin" />
+              Extracting from document…
+            </div>
+          )}
+        </div>
+        {suggestApplied && (
+          <div
+            className="mb-3 text-xs rounded-lg px-3 py-2 flex items-start gap-2"
+            style={{
+              backgroundColor: "rgba(22,163,74,0.08)",
+              color: "#16a34a",
+            }}
+          >
+            <CheckCircle
+              size={14}
+              weight="fill"
+              className="flex-shrink-0 mt-0.5"
+            />
+            <span>Auto-filled from the document — please verify and save.</span>
+          </div>
+        )}
+        {suggestFailed && (
+          <div
+            className="mb-3 text-xs rounded-lg px-3 py-2"
+            style={{
+              backgroundColor: "rgba(217,119,6,0.08)",
+              color: "#d97706",
+            }}
+          >
+            Could not auto-extract metadata — please fill manually.
+          </div>
+        )}
         <div className="space-y-3">
           <div>
             <label className="block text-xs text-theme-text-secondary mb-1">
@@ -951,6 +1072,7 @@ function EditMetadataModal({ doc, allDocs, onClose, onSaved, DOC_TYPES }) {
             <select
               value={form.documentType}
               onChange={(e) => {
+                markDirty("documentType");
                 const newType = e.target.value;
                 setForm((p) => ({
                   ...p,
@@ -976,9 +1098,10 @@ function EditMetadataModal({ doc, allDocs, onClose, onSaved, DOC_TYPES }) {
             <input
               type="text"
               value={form.department}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, department: e.target.value }))
-              }
+              onChange={(e) => {
+                markDirty("department");
+                setForm((p) => ({ ...p, department: e.target.value }));
+              }}
               placeholder="e.g. Retail Banking"
               className="w-full h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary placeholder-theme-text-secondary focus:outline-none"
             />
@@ -990,9 +1113,10 @@ function EditMetadataModal({ doc, allDocs, onClose, onSaved, DOC_TYPES }) {
             <input
               type="text"
               value={form.documentNumber}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, documentNumber: e.target.value }))
-              }
+              onChange={(e) => {
+                markDirty("documentNumber");
+                setForm((p) => ({ ...p, documentNumber: e.target.value }));
+              }}
               placeholder="e.g. CO/DBD/31/2026"
               className="w-full h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary placeholder-theme-text-secondary focus:outline-none"
             />
@@ -1004,9 +1128,10 @@ function EditMetadataModal({ doc, allDocs, onClose, onSaved, DOC_TYPES }) {
             <input
               type="date"
               value={form.issueDate}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, issueDate: e.target.value }))
-              }
+              onChange={(e) => {
+                markDirty("issueDate");
+                setForm((p) => ({ ...p, issueDate: e.target.value }));
+              }}
               className="w-full h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary focus:outline-none"
             />
           </div>
