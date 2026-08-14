@@ -1,31 +1,17 @@
-# With this dockerfile in a Huggingface space you will get an entire AnythingLLM instance running
-# in your space with all features you would normally get from the docker based version of AnythingLLM.
+# Hugging Face Spaces deployment for AnythingLLM (this fork)
 #
-# How to use
-# - Login to https://huggingface.co/spaces
-# - Click on "Create new Space"
-# - Name the space and select "Docker" as the SDK w/ a blank template
-# - The default 2vCPU/16GB machine is OK. The more the merrier.
-# - Decide if you want your AnythingLLM Space public or private.
-#   **You might want to stay private until you at least set a password or enable multi-user mode**
-# - Click "Create Space"
-# - Click on "Settings" on top of page (https://huggingface.co/spaces/<username>/<space-name>/settings)
-# - Scroll to "Persistent Storage" and select the lowest tier of now - you can upgrade if you run out.
-# - Confirm and continue storage upgrade
-# - Go to "Files" Tab (https://huggingface.co/spaces/<username>/<space-name>/tree/main)
-# - Click "Add Files"
-# - Upload this file or create a file named `Dockerfile` and copy-paste this content into it. "Commit to main" and save.
-# - Your container will build and boot. You now have AnythingLLM on HuggingFace. Your data is stored in the persistent storage attached.
-# Have Fun 🤗 
-# Have issues? Check the logs on HuggingFace for clues.
-FROM mintplexlabs/anythingllm:render
-
-USER root
-RUN mkdir -p /data/storage
-RUN ln -s /data/storage /storage
-USER anythingllm
-
-ENV STORAGE_DIR="/data/storage"
-ENV SERVER_PORT=7860
-
-ENTRYPOINT ["/bin/bash", "/usr/local/bin/render-entrypoint.sh"]
+# This file documents the recommended HF Spaces workflow. The actual image is
+# built by the Dockerfile at the REPOSITORY ROOT (HF Spaces auto-detects a root
+# `Dockerfile`), which builds this fork from source — including the custom PDF
+# pipeline (poppler-utils + tesseract-ocr), section-heading-aware chunking, and
+# OpenRouter BGE-M3 embedding. Do NOT use the old `FROM mintplexlabs/anythingllm:render`
+# wrapper; that image is stock upstream and drops all fork customizations.
+#
+# How to use:
+# 1. Push this repo (or a fork) to a Space created with SDK "Docker" (blank template).
+#    HF will build the root Dockerfile and run it as UID 1000 on a single port.
+# 2. Add a persistent Storage Bucket (Space Settings -> Storage) so /data persists.
+# 3. Set the secrets/variables listed in README.md at the repo root.
+#
+# The container runs the server (frontend + API + WebSocket) on SERVER_PORT=7860
+# and the collector internally on 8888. Storage lives at /data/storage.

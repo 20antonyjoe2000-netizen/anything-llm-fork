@@ -141,7 +141,9 @@ WORKDIR /app
 FROM --platform=$BUILDPLATFORM node:18-slim AS frontend-build
 WORKDIR /app/frontend
 COPY ./frontend/package.json ./frontend/yarn.lock ./
-RUN yarn install --network-timeout 100000 && yarn cache clean
+# pdfjs-dist@5 (pulled by react-pdf) declares a Node >=20 engine, but it is
+# bundled for the browser by Vite and never runs under Node 18 — ignore engines.
+RUN yarn install --ignore-engines --network-timeout 100000 && yarn cache clean
 COPY ./frontend/ ./
 RUN yarn build
 WORKDIR /app
