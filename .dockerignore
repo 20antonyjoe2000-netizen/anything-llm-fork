@@ -1,5 +1,6 @@
 **/server/utils/agents/aibitat/example/**
-**/server/storage/vector-cache/**
+**/server/storage/**
+**/open-computer/**
 **/collector/hotdir/**
 **/collector/outputs/**
 **/node_modules/
