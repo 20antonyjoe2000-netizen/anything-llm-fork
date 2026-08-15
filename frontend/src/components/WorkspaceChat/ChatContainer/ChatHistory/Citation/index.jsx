@@ -126,20 +126,38 @@ export function combineLikeSources(sources) {
       citationIndex,
       supersession,
     } = source;
-    if (combined.hasOwnProperty(title)) {
-      combined[title].chunks.push({
+    // Group by stable document identity, falling back to title only when no
+    // docId exists. Two distinct documents with the same title (e.g. duplicate
+    // filenames) must NOT be merged into one citation card, and "Open PDF" must
+    // resolve to each chunk's own document.
+    const groupKey = workspaceDocId || `__noid__::${title}`;
+    if (combined.hasOwnProperty(groupKey)) {
+      combined[groupKey].chunks.push({
         id,
         text,
         chunkSource,
         score,
         pageNumber,
         citationIndex,
+        workspaceDocId,
+        workspaceSlug,
       });
-      combined[title].references += 1;
+      combined[groupKey].references += 1;
     } else {
-      combined[title] = {
+      combined[groupKey] = {
         title,
-        chunks: [{ id, text, chunkSource, score, pageNumber, citationIndex }],
+        chunks: [
+          {
+            id,
+            text,
+            chunkSource,
+            score,
+            pageNumber,
+            citationIndex,
+            workspaceDocId,
+            workspaceSlug,
+          },
+        ],
         references: 1,
         workspaceDocId,
         workspaceSlug,
@@ -189,9 +207,11 @@ export default function Citations({ sources = [] }) {
         {visibleSources.map((source, idx) => {
           const info = parseChunkSource(source);
           const customImage = CIRCLE_IMAGES[info.icon];
+          const sourceKey =
+            source.workspaceDocId || `${source.title || "source"}-${idx}`;
           return (
             <div
-              key={source.title || idx}
+              key={sourceKey}
               className={`absolute top-0 size-[22px] rounded-full ${customImage ? "border-none" : "border-2 border-zinc-800 light:border-white"}`}
               style={{ left: `${idx * 17}px`, zIndex: 3 - idx }}
             >

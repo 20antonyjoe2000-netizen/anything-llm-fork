@@ -56,7 +56,8 @@ yarn lint             # fixes
 yarn lint:ci          # check only
 
 # Tests — Jest lives in ROOT package.json, NOT server/. Run from repo root:
-yarn test
+mise use node@18 && yarn test   # Node 18 REQUIRED — jsonwebtoken→buffer-equal-constant-time crashes on Node >= 19
+# (server boot also hard-exits on Node >= 19 — see server/index.js top)
 # server/ has NO test script. Root node_modules/jest must be installed (yarn install at root).
 
 # Prisma (server DB — SQLite at server/storage/anythingllm.db)
@@ -111,9 +112,23 @@ Docker image adds `poppler-utils` + `tesseract-ocr` (needed for pdftotext + OCR)
 - **Chunking happens at server embed time**, NOT during PDF extraction in collector.
 - Chunk size controlled by single env var `text_splitter_chunk_size`. Default resolution: DB setting → embedder limit → 1000.
 - **Changing `text_splitter_chunk_size` OR `text_splitter_chunk_overlap` PURGES the entire vector cache** — all docs must re-embed.
+- **Effective chunk overlap is 200** (DB row `text_splitter_chunk_overlap=200`, lance fallback 200). AGENTS.md's older "20" claims are stale.
+- **Page boundaries ARE preserved** — `asPDF` joins pages with `\f`; `lance/index.js` splits per page and tags `pageNumber` (1 for single-page PDFs, null for non-PDF). "Open PDF at cited page" depends on this.
 - `DEBUG_PDF=true` in `collector/.env` enables PDF extraction debug logs.
+- **Full-page OCR is gated on text quality** (`asPDF/index.js`): skipped when the best extractor scores ≥0.4 with ≥100 chars. `PDF_ALWAYS_OCR=true` in `collector/.env` forces OCR on every PDF (screenshot-heavy corpora).
 - Dev collector loads `.env.development` when NODE_ENV=development (dotenv), else `.env`.
 - After chunk/heading changes: re-ingest docs (unpin + re-pin in UI) to rebuild embeddings.
+- **Supersession/library metadata is persisted to the on-disk JSON** (PATCH + bulk-metadata write back through `persistMetadataToJson`), so delete+re-add no longer loses it.
+- **`suggest-metadata` is admin/manager-only** and its LLM classification is gated by `metadata_suggest_llm` system setting (default enabled). Regex fallback always runs.
+- **Chat context is role-separated**: retrieved document text is delivered as a dedicated untrusted-data user message (`untrustedContext.js`), not appended to the system prompt. Prompt-injection via documents is mitigated at the message layer.
+- **Orphan vectors silently pollute retrieval** — deleted documents can leave stale chunks in LanceDB when `deleteDocumentFromNamespace`'s `DocumentVectors.where({docId})` lookup returns 0 rows (it early-returns without touching LanceDB) or the delete path never reaches it. A deleted mega-doc (`ilovepdf_merged.pdf`, 872 chunks) once out-ranked the correct answer chunk for every DEVA query → LLM said "I don't have enough information" despite the answer being present at score 0.58 > threshold 0.25. Fixed: `jobs/cleanup-orphan-documents.js` (runs every 12h) now sweeps each workspace namespace and deletes LanceDB rows whose `workspaceDocId` has no `workspace_documents` row — delete by vector row `id IN (...)` (a `"workspaceDocId" IN (...)` predicate silently no-ops on lancedb 0.15). After any doc deletion that seems to leave phantom results, re-run `node jobs/cleanup-orphan-documents.js` or verify with a namespace scan (`table.query().limit(1e6).toArray()` grouped by `workspaceDocId` vs DB docIds).
+- **Retrieval eval harness** — `server/scripts/eval-retrieval.js` + `eval-goldset.json` (20 banking queries with judged best source). Baseline at threshold 0.25 / no rerank: **75% top-1, 90% top-4, mean nDCG@4 1.571**. Measured: BGE-M3 scores cluster 0.5–0.7 so thresholds 0.25–0.5 are equivalent (0.6 → 65%, 0.7 → 20%); rerank does NOT help on this corpus (top-4 drops to 85%, nDCG 1.534, +4.4s/query). Use `node scripts/eval-retrieval.js [--threshold N] [--rerank]` as the regression gate for any retrieval change.
+- **Multi-source assembler real cap** — `assembleMultiSourceContext(sources, { budget })` now genuinely caps a role-dominant window to `workspace.topN` (stream.js passes it) and orders the final result score-descending (strongest evidence = citation [1]), while still guaranteeing at least one source per active role. 22 unit tests.
+- **Supersession force-include** — when a successor doc's chunks score below the similarity threshold (rewritten vocabulary), `expandWithSuccessorChunks` re-queries that single doc with `threshold: 0` (`includeDocIds`) so the CURRENT rule is never silently absent. Also fixed a latent bug: the resolver imported `../vectorDbProviders` (a dir with no index.js) so expansion ALWAYS silently failed — now uses `getVectorDbClass()`.
+- **Duplicate uploads are rejected** — `upload-and-embed` computes a sha256 `contentHash` (persisted to the collector JSON + DB metadata) and returns 409 on identical re-uploads; `Document.addDocuments` skips docpaths that already have a row in the workspace. `update-embeddings` delete+add still works.
+- **Chunk-setting changes now drop LanceDB too** — `text_splitter_chunk_size`/`overlap` validators call `resetVectorStoreForChunkSettings()` (purges cache + drops namespaces + clears `document_vectors`, keeps `workspace_documents` rows), so old chunks don't silently mix with new ones.
+- **Embed progress is per-(workspace,file)** — `global.__embeddingProgress` is a Map, not a single object, so concurrent uploads don't corrupt each other's SSE progress. Embed worker re-checks cancellation before recreating a DB row (no half-indexed resurrection). OpenRouter embedder retries 429/5xx batches with exponential backoff (3 attempts).
+- **Node >= 19 is unsupported**: server hard-exits at boot (`server/index.js`) and jest fails (`buffer-equal-constant-time`). Use Node 18 via `mise use node@18`.
 
 ## Conventions
 

@@ -122,6 +122,19 @@ async function processQueue() {
       continue;
     }
 
+    // Re-check cancellation AFTER embedding: the document may have been
+    // deleted while vectors were being built. Without this, the worker would
+    // resurrect the DB row (and a half-indexed document) for a file the user
+    // already removed.
+    if (cancelled.has(filePath)) {
+      cancelled.delete(filePath);
+      try {
+        await VectorDb.deleteDocumentFromNamespace(workspaceSlug, docId);
+      } catch {}
+      emit({ type: "doc_cancelled", ...docProgress });
+      continue;
+    }
+
     try {
       await prisma.workspace_documents.create({ data: newDoc });
       embedded.push(filePath);

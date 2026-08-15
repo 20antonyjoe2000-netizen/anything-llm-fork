@@ -139,6 +139,22 @@ const Document = {
         totalDocs: additions.length,
       };
 
+      // Dedup: skip docpaths that already have a row in this workspace. The
+      // update-embeddings delete+add flow removes rows before re-adding, so a
+      // row still present here means the doc is already embedded — adding it
+      // again would silently duplicate vectors, DB rows, and citations.
+      const existingRow = await this.get({
+        docpath: path,
+        workspaceId: workspace.id,
+      });
+      if (existingRow) {
+        emitProgress(workspace.slug, {
+          type: "doc_complete",
+          ...docProgress,
+        });
+        continue;
+      }
+
       const data = await fileData(path);
       if (!data) {
         emitProgress(workspace.slug, {
@@ -149,7 +165,17 @@ const Document = {
         continue;
       }
 
-      const docId = uuidv4();
+      // Preserve stable document identity across re-ingest: the collector JSON
+      // carries the original docId in `id`, and supersession links reference it.
+      // Reuse it so delete + re-add does not orphan supersedesDocId chains.
+      // Fall back to a fresh uuid when absent or already taken in this workspace.
+      const existingWithSameId = data.id
+        ? await this.get({
+            docId: String(data.id),
+            workspaceId: workspace.id,
+          })
+        : null;
+      const docId = data.id && !existingWithSameId ? String(data.id) : uuidv4();
       const { pageContent: _pageContent, ...metadata } = data;
       const newDoc = {
         docId,
@@ -161,11 +187,15 @@ const Document = {
 
       emitProgress(workspace.slug, { type: "doc_starting", ...docProgress });
 
-      global.__embeddingProgress = {
+      // Progress is tracked per (workspace, filename) in a Map so concurrent
+      // in-process uploads do not overwrite each other's progress context.
+      if (!(global.__embeddingProgress instanceof Map))
+        global.__embeddingProgress = new Map();
+      global.__embeddingProgress.set(`${workspace.slug}:${path}`, {
         workspaceSlug: workspace.slug,
         filename: path,
         userId,
-      };
+      });
 
       data.workspaceDocId = docId;
 
@@ -207,6 +237,11 @@ const Document = {
           type: "doc_complete",
           ...docProgress,
         });
+        // Drop this doc's progress entry so a later concurrent upload cannot
+        // be attributed to it (or leave it orphaned).
+        if (global.__embeddingProgress instanceof Map) {
+          global.__embeddingProgress.delete(`${workspace.slug}:${path}`);
+        }
       } catch (error) {
         console.error(error.message);
         emitProgress(workspace.slug, {
@@ -217,7 +252,16 @@ const Document = {
       }
     }
 
-    global.__embeddingProgress = null;
+    // Clear progress entries for this workspace batch. Remaining entries from
+    // other in-flight concurrent uploads are preserved (Map semantics).
+    if (global.__embeddingProgress instanceof Map) {
+      for (const key of global.__embeddingProgress.keys()) {
+        if (key.startsWith(`${workspace.slug}:`))
+          global.__embeddingProgress.delete(key);
+      }
+    } else {
+      global.__embeddingProgress = null;
+    }
 
     emitProgress(workspace.slug, {
       type: "all_complete",
@@ -248,6 +292,7 @@ const Document = {
 
   removeDocuments: async function (workspace, removals = [], userId = null) {
     const VectorDb = getVectorDbClass();
+    const { purgeVectorCache } = require("../utils/files");
     if (removals.length === 0) return;
 
     for (const path of removals) {
@@ -270,6 +315,19 @@ const Document = {
         });
       } catch (error) {
         console.error(error.message);
+      }
+
+      // Purge the vector-cache entry. The source JSON and preserved original
+      // are intentionally KEPT — the update-embeddings delete+add flow re-reads
+      // them on re-ingest. The orphan cleanup job sweeps JSONs/originals whose
+      // docpath has no DB row after a true delete.
+      try {
+        await purgeVectorCache(document.docpath);
+      } catch (error) {
+        console.error(
+          `Failed to purge vector cache for ${document.docpath}:`,
+          error.message
+        );
       }
     }
 

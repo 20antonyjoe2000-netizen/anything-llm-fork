@@ -2,6 +2,18 @@ process.env.NODE_ENV === "development"
   ? require("dotenv").config({ path: `.env.${process.env.NODE_ENV}` })
   : require("dotenv").config();
 
+// Node >= 19 breaks jsonwebtoken's transitive dependency
+// (buffer-equal-constant-time relies on SlowBuffer, removed in Node 17).
+// Warn loudly so the server does not boot under an unsupported runtime.
+if (Number(process.versions.node.split(".")[0]) >= 19) {
+  console.warn(
+    "\x1b[41m[FATAL]\x1b[0m AnythingLLM server requires Node 18.x. " +
+      `Detected Node ${process.version}. Use the pinned runtime (mise/nvm node 18.18.0) — ` +
+      "jsonwebtoken/buffer-equal-constant-time crashes on Node >= 19."
+  );
+  process.exit(1);
+}
+
 require("./utils/logger")();
 require("./utils/boot/patchSdkTimeouts")();
 const express = require("express");

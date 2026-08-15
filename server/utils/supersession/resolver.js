@@ -32,6 +32,7 @@ const SupersessionResolverSetting = {
  * @param {"current"|"historical"|"all"} params.mode - retrieval mode
  * @param {number} params.maxExpansionDepth - max successor docs to expand (default 5)
  * @param {Object} [params.LLMConnector] - needed for re-embedding in expansion
+ * @param {Object[]} [params.wsDocs] - pre-fetched workspace_documents rows (avoids an N+1)
  * @returns {{ sources: Object[], stats: Object }}
  */
 async function annotateSources({
@@ -40,6 +41,7 @@ async function annotateSources({
   mode = "current",
   maxExpansionDepth = DEFAULT_MAX_EXPANSION_DEPTH,
   LLMConnector = null,
+  wsDocs = null,
 }) {
   const stats = { annotatedCount: 0, expandedCount: 0, ambiguousCount: 0 };
 
@@ -49,13 +51,17 @@ async function annotateSources({
       return { sources, stats };
     }
 
-    // Build graph from all workspace docs in a single query
-    const wsDocs = await Document.forWorkspace(workspace.id);
-    if (!wsDocs || wsDocs.length === 0) {
+    // Build graph from all workspace docs in a single query (or reuse the
+    // pre-fetched list passed by stream.js to avoid a second full scan).
+    const workspaceDocs = wsDocs ?? (await Document.forWorkspace(workspace.id));
+    if (!workspaceDocs || workspaceDocs.length === 0) {
       return { sources, stats };
     }
 
-    const graph = buildSupersessionGraph(wsDocs, Document.libraryMetadata);
+    const graph = buildSupersessionGraph(
+      workspaceDocs,
+      Document.libraryMetadata
+    );
     const lookup = buildDocSupersessionLookup(graph);
 
     // Annotate each source
@@ -86,7 +92,10 @@ async function annotateSources({
       // Build the source's own identity as the historical reference
       const historicalReference =
         info.displayStatus === "SUPERSEDED"
-          ? { documentNumber: libMeta.documentNumber, title: libMeta.documentNumber || null }
+          ? {
+              documentNumber: libMeta.documentNumber,
+              title: libMeta.documentNumber || null,
+            }
           : null;
 
       // Templated reason string per status
@@ -95,16 +104,20 @@ async function annotateSources({
         reason = "Selected because this is the latest verified instruction.";
       } else if (info.displayStatus === "SUPERSEDED") {
         if (info.ambiguous) {
-          reason = "Retrieved for historical context. Successor relationship is ambiguous.";
+          reason =
+            "Retrieved for historical context. Successor relationship is ambiguous.";
         } else if (info.brokenRelationship) {
-          reason = "This document references a newer instruction that is unavailable.";
+          reason =
+            "This document references a newer instruction that is unavailable.";
         } else if (currentInstruction?.documentNumber) {
           reason = `Retrieved for historical context. Replaced by ${currentInstruction.documentNumber}.`;
         } else {
-          reason = "Retrieved for historical context. Current instruction was preferred.";
+          reason =
+            "Retrieved for historical context. Current instruction was preferred.";
         }
       } else if (info.brokenRelationship) {
-        reason = "This document references a newer instruction that is unavailable.";
+        reason =
+          "This document references a newer instruction that is unavailable.";
       }
 
       source.supersession = {
@@ -137,9 +150,7 @@ async function annotateSources({
     // Collect unique currentDocIds from superseded sources
     // that aren't already represented in the sources
     const existingDocIds = new Set(
-      sources
-        .map((s) => s.workspaceDocId || s.docId)
-        .filter(Boolean)
+      sources.map((s) => s.workspaceDocId || s.docId).filter(Boolean)
     );
 
     const successorDocIds = [];
@@ -191,7 +202,8 @@ async function expandWithSuccessorChunks({
   existingSources,
 }) {
   try {
-    const VectorDb = require("../vectorDbProviders").vectorDb();
+    const { getVectorDbClass } = require("../../utils/helpers");
+    const VectorDb = getVectorDbClass();
 
     // Build a set of existing chunk identifiers for dedup
     const existingChunks = new Set();
@@ -220,6 +232,7 @@ async function expandWithSuccessorChunks({
     // Filter to successor docIds only and dedup
     const expanded = [];
     const successorSet = new Set(successorDocIds);
+    const foundForSuccessor = new Set();
     for (const chunk of results.sources) {
       const chunkDocId = chunk.workspaceDocId || chunk.docId;
       if (!successorSet.has(chunkDocId)) continue;
@@ -250,14 +263,69 @@ async function expandWithSuccessorChunks({
         expanded: true,
       };
       expanded.push(chunk);
+      foundForSuccessor.add(chunkDocId);
+    }
+
+    // FORCED INCLUSION: if a successor document produced no chunks above the
+    // similarity threshold (its rewrite may use different vocabulary than the
+    // user query), re-query that single doc with a floor threshold of 0 so the
+    // CURRENT instruction is never silently absent from the prompt.
+    for (const successorDocId of successorDocIds) {
+      if (foundForSuccessor.has(successorDocId)) continue;
+      try {
+        const forced = await VectorDb.performSimilaritySearch({
+          namespace: workspace.slug,
+          input: query,
+          LLMConnector,
+          similarityThreshold: 0,
+          topN: 1,
+          filterIdentifiers: [],
+          rerank: workspace?.vectorSearchMode === "rerank",
+          includeDocIds: [successorDocId],
+        });
+        const chunk = forced?.sources?.[0];
+        if (!chunk) continue;
+
+        const dedupKey = `${successorDocId}:${chunk.pageNumber}:${(
+          chunk.text || ""
+        ).slice(0, 200)}`;
+        if (existingChunks.has(dedupKey)) continue;
+        existingChunks.add(dedupKey);
+
+        chunk.supersession = {
+          documentType: chunk.documentType || null,
+          documentNumber: chunk.documentNumber || null,
+          issueDate: chunk.issueDate || null,
+          effectiveDate: chunk.effectiveDate || null,
+          displayStatus: "CURRENT",
+          supersededByDocIds: [],
+          currentDocId: successorDocId,
+          currentInstruction: {
+            documentNumber: chunk.documentNumber || null,
+            title: chunk.title || "Untitled",
+            effectiveDate: chunk.effectiveDate || null,
+          },
+          historicalReference: null,
+          ambiguous: false,
+          brokenRelationship: false,
+          reason: "Selected because this is the latest verified instruction.",
+          expanded: true,
+        };
+        expanded.push(chunk);
+        console.log(
+          `[SupersessionResolver] Forced-included successor chunk for ${successorDocId} (below threshold).`
+        );
+      } catch (error) {
+        console.error(
+          `[SupersessionResolver] Forced inclusion failed for ${successorDocId}:`,
+          error.message
+        );
+      }
     }
 
     return expanded;
   } catch (error) {
-    console.error(
-      `[SupersessionResolver] Expansion failed:`,
-      error.message
-    );
+    console.error(`[SupersessionResolver] Expansion failed:`, error.message);
     return [];
   }
 }

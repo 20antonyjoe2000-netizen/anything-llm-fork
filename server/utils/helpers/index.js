@@ -553,15 +553,20 @@ function toChunks(arr, size) {
  * Works in both the child worker process (IPC via process.send) and the
  * main server process (direct SSE emit via EmbeddingWorkerManager).
  *
- * Requires `global.__embeddingProgress` to be set by the caller with
- * { workspaceSlug, filename, userId }.
+ * Requires `global.__embeddingProgress` to be a Map keyed by
+ * `${workspaceSlug}:${filename}` → { workspaceSlug, filename, userId }, set by
+ * the caller. The Map (not a single object) keeps concurrent in-process uploads
+ * from corrupting each other's progress.
  *
  * @param {number} chunksProcessed
  * @param {number} totalChunks
  */
 function reportEmbeddingProgress(chunksProcessed, totalChunks) {
-  if (!global.__embeddingProgress) return;
-  const ctx = global.__embeddingProgress;
+  const active = global.__embeddingProgress;
+  if (!active || (active instanceof Map && active.size === 0)) return;
+
+  const ctx = active instanceof Map ? active.values().next().value : active;
+  if (!ctx) return;
   const event = {
     type: "chunk_progress",
     workspaceSlug: ctx.workspaceSlug,

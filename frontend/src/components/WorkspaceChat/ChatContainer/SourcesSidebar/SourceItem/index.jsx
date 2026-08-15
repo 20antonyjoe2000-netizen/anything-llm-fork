@@ -10,20 +10,10 @@ import { FileText, CheckCircle, Warning } from "@phosphor-icons/react";
 import paths from "@/utils/paths";
 
 function StatusBadge({ displayStatus, t }) {
-  if (!displayStatus) {
-    // No metadata — show UNKNOWN badge for legacy docs
-    return (
-      <span
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold uppercase"
-        style={{
-          backgroundColor: "rgba(107,114,128,0.08)",
-          color: "#6b7280",
-        }}
-      >
-        {t("explainability.unknownBadge")}
-      </span>
-    );
-  }
+  // No status metadata (non-circular docs like SOPs, manuals, forms) — show no
+  // badge at all. Rendering "UNKNOWN" on every non-circular source undermined
+  // the explainability UI.
+  if (!displayStatus) return null;
   if (displayStatus === "CURRENT") {
     return (
       <span
@@ -82,8 +72,10 @@ export default function SourceItem({
     const target = chunk || focusedChunk || source.chunks?.[0];
     if (!target) return;
     openPDFViewer({
-      workspaceDocId: source.workspaceDocId,
-      workspaceSlug: source.workspaceSlug,
+      // Prefer the chunk's own document identity when grouped sources span
+      // multiple documents with the same title.
+      workspaceDocId: target.workspaceDocId || source.workspaceDocId,
+      workspaceSlug: target.workspaceSlug || source.workspaceSlug,
       pageNumber: target.pageNumber || 1,
       docTitle: source.title,
     });

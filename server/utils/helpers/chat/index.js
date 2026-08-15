@@ -2,6 +2,7 @@ const { sourceIdentifier } = require("../../chats");
 const { safeJsonParse } = require("../../http");
 const { TokenManager } = require("../tiktoken");
 const { convertToPromptHistory } = require("./responses");
+const { UNTRUSTED_CONTEXT_MARKER } = require("../../chats/untrustedContext");
 
 /*
 What is the message Array compressor?
@@ -77,6 +78,15 @@ async function messageArrayCompressor(llm, messages = [], rawHistory = []) {
     ];
   }
 
+  // The untrusted-document-data context is a separate message (constructed by
+  // constructPrompt) so instructions and data stay role-separated. Pull it out
+  // of the middle so it survives compression and is re-inserted after the
+  // (compressed) system message, ahead of history.
+  const contextMessage =
+    messages.find((m) =>
+      String(m.content ?? "").includes(UNTRUSTED_CONTEXT_MARKER)
+    ) || null;
+
   const compressedSystem = new Promise(async (resolve) => {
     const count = tokenManager.countFromString(system.content);
     if (count < llm.limits.system) {
@@ -84,39 +94,16 @@ async function messageArrayCompressor(llm, messages = [], rawHistory = []) {
       return;
     }
 
-    // Split context from system prompt - cannonball since its over the window.
-    // We assume the context + user prompt is enough tokens to fit.
-    const [prompt, context = ""] = system.content.split("Context:");
-    let compressedPrompt;
-    let compressedContext;
-
-    // If the user system prompt contribution's to the system prompt is more than
-    // 25% of the system limit, we will cannonball it - this favors the context
-    // over the instruction from the user.
-    if (tokenManager.countFromString(prompt) >= llm.limits.system * 0.25) {
-      compressedPrompt = cannonball({
-        input: prompt,
-        targetTokenSize: llm.limits.system * 0.25,
+    // System prompt over the limit — cannonball the whole thing. Context is no
+    // longer embedded in the system message (it is the separate contextMessage
+    // above), so there is nothing to preserve here.
+    resolve(
+      cannonball({
+        input: system.content,
+        targetTokenSize: llm.limits.system,
         tiktokenInstance: tokenManager,
-      });
-    } else {
-      compressedPrompt = prompt;
-    }
-
-    if (tokenManager.countFromString(context) >= llm.limits.system * 0.75) {
-      compressedContext = cannonball({
-        input: context,
-        targetTokenSize: llm.limits.system * 0.75,
-        tiktokenInstance: tokenManager,
-      });
-    } else {
-      compressedContext = context;
-    }
-
-    system.content = `${compressedPrompt}${
-      compressedContext ? `\nContext: ${compressedContext}` : ""
-    }`;
-    resolve(system);
+      })
+    );
   });
 
   // Prompt is allowed to take up to 70% of window - we know its under
@@ -186,7 +173,12 @@ async function messageArrayCompressor(llm, messages = [], rawHistory = []) {
     compressedHistory,
     compressedPrompt,
   ]);
-  return [cSystem, ...cHistory, cPrompt];
+  return [
+    cSystem,
+    ...(contextMessage ? [contextMessage] : []),
+    ...cHistory,
+    cPrompt,
+  ];
 }
 
 // Implementation of messageArrayCompressor, but for string only completion models

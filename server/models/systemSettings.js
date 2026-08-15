@@ -67,6 +67,7 @@ const SystemSettings = {
     "memory_auto_extraction",
     "supersession_resolution",
     "multi_source_assembler",
+    "metadata_suggest_llm",
   ],
   supportedFields: [
     "logo_filename",
@@ -78,6 +79,7 @@ const SystemSettings = {
     "text_splitter_chunk_overlap",
     "supersession_resolution",
     "multi_source_assembler",
+    "metadata_suggest_llm",
     "agent_search_provider",
     "default_agent_skills",
     "disabled_agent_skills",
@@ -125,8 +127,10 @@ const SystemSettings = {
       try {
         if (isNullOrNaN(update)) throw new Error("Value is not a number.");
         if (Number(update) <= 0) throw new Error("Value must be non-zero.");
-        const { purgeEntireVectorCache } = require("../utils/files");
-        purgeEntireVectorCache();
+        const {
+          resetVectorStoreForChunkSettings,
+        } = require("../utils/vectorStore/resetVectorStoreForChunkSettings");
+        resetVectorStoreForChunkSettings();
         return Number(update);
       } catch (e) {
         console.error(
@@ -140,15 +144,17 @@ const SystemSettings = {
       try {
         if (isNullOrNaN(update)) throw new Error("Value is not a number");
         if (Number(update) < 0) throw new Error("Value cannot be less than 0.");
-        const { purgeEntireVectorCache } = require("../utils/files");
-        purgeEntireVectorCache();
+        const {
+          resetVectorStoreForChunkSettings,
+        } = require("../utils/vectorStore/resetVectorStoreForChunkSettings");
+        resetVectorStoreForChunkSettings();
         return Number(update);
       } catch (e) {
         console.error(
           `Failed to run validation function on text_splitter_chunk_overlap`,
           e.message
         );
-        return 20;
+        return 200;
       }
     },
     agent_search_provider: (update) => {
@@ -1091,6 +1097,9 @@ const SystemSettings = {
       multi_source_assembler:
         (await SystemSettings.get({ label: "multi_source_assembler" }))
           ?.value !== "disabled",
+      metadata_suggest_llm:
+        (await SystemSettings.get({ label: "metadata_suggest_llm" }))?.value !==
+        "disabled",
     };
   },
 

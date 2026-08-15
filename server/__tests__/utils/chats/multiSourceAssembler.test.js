@@ -136,32 +136,66 @@ describe("MultiSourceAssembler", () => {
         (s) => DOCUMENT_TYPE_TO_ROLE[s.documentType]
       );
 
-      // Total should still be 11 (budget preserved, demote-and-fill)
+      // Without an explicit budget, everything is preserved (no cap)
       expect(titles.length).toBe(11);
 
-      // SOPs and CBS should be front-loaded (minority-first priority)
-      const firstThree = docTypes.slice(0, 3);
-      expect(firstThree).toContain("operations"); // CBS
-      expect(firstThree).toContain("procedure"); // SOP
-
-      // SOPs should be fully represented
+      // All minority roles (SOP/CBS) are still represented
       expect(titles).toContain("S1");
       expect(titles).toContain("S2");
       expect(titles).toContain("B1");
 
-      // Policy sources should appear AFTER minorities
-      const firstPolicyIdx = docTypes.indexOf("policy");
-      const lastNonPolicyIdx = docTypes
-        .slice(0, firstPolicyIdx)
-        .findLastIndex((r) => r !== "policy");
-      // Everything before the first policy should be non-policy
-      expect(firstPolicyIdx).toBeGreaterThan(0);
+      // Final order is score-descending: the strongest evidence comes first
+      expect(titles[0]).toBe("C1");
+      expect(docTypes[0]).toBe("policy");
+    });
+
+    it("caps a role-dominant window to the budget", () => {
+      const sources = [
+        // 8 circulars dominate
+        makeSource({ title: "C1", score: 0.95, documentType: "circular" }),
+        makeSource({ title: "C2", score: 0.94, documentType: "circular" }),
+        makeSource({ title: "C3", score: 0.93, documentType: "circular" }),
+        makeSource({ title: "C4", score: 0.92, documentType: "circular" }),
+        makeSource({ title: "C5", score: 0.91, documentType: "circular" }),
+        makeSource({ title: "C6", score: 0.90, documentType: "circular" }),
+        makeSource({ title: "C7", score: 0.89, documentType: "circular" }),
+        makeSource({ title: "C8", score: 0.88, documentType: "circular" }),
+        // 2 SOPs
+        makeSource({ title: "S1", score: 0.7, documentType: "sop" }),
+        makeSource({ title: "S2", score: 0.6, documentType: "sop" }),
+        // 1 CBS
+        makeSource({ title: "B1", score: 0.5, documentType: "cbs_manual" }),
+      ];
+      const result = assembleMultiSourceContext(sources, { budget: 4 });
+      const titles = result.sources.map((s) => s.title);
+      const docTypes = result.sources.map(
+        (s) => DOCUMENT_TYPE_TO_ROLE[s.documentType]
+      );
+
+      // Hard cap respected — a role-dominant window is genuinely reduced
+      expect(titles.length).toBe(4);
+
+      // Diversity preserved: at least one SOP and one CBS survive
+      expect(titles).toContain("S1");
+      expect(titles).toContain("B1");
+
+      // Score-descending: strongest evidence is [1]
+      expect(titles[0]).toBe("C1");
+      expect(docTypes[0]).toBe("policy");
     });
 
     it("preserves protected (pinned/parsed) sources at front, unchanged", () => {
       const sources = [
-        makeSource({ title: "Pinned1", pageContent: "full text" }), // pinned (no score)
-        makeSource({ title: "Parsed1", pageContent: "full text" }), // parsed
+        makeSource({
+          title: "Pinned1",
+          pageContent: "full text",
+          score: undefined,
+        }), // pinned (no score)
+        makeSource({
+          title: "Parsed1",
+          pageContent: "full text",
+          score: undefined,
+        }), // parsed
         makeSource({ title: "C1", score: 0.9, documentType: "circular" }),
         makeSource({ title: "S1", score: 0.8, documentType: "sop" }),
       ];
@@ -220,8 +254,10 @@ describe("MultiSourceAssembler", () => {
       const roles = result.sources.map(
         (s) => DOCUMENT_TYPE_TO_ROLE[s.documentType ?? s.supersession?.documentType]
       );
-      // Minorities should be front-loaded
-      expect(roles[0]).not.toBe("policy");
+      // All three roles present (diversity via selection)
+      expect(new Set(roles).size).toBe(3);
+      // Score-descending order: highest score first
+      expect(roles[0]).toBe("policy");
     });
 
     it("sorts within each role group by score descending", () => {

@@ -168,7 +168,8 @@ function workspaceEndpoints(app) {
     async (request, response) => {
       try {
         const Collector = new CollectorApi();
-        const { link = "" } = reqBody(request);
+        const { originalname } = request.file;
+        const link = request.body?.link;
         const processingOnline = await Collector.online();
 
         if (!processingOnline) {
@@ -176,7 +177,7 @@ function workspaceEndpoints(app) {
             .status(500)
             .json({
               success: false,
-              error: `Document processing API is not online. Link ${link} will not be processed automatically.`,
+              error: `Document processing API is not online. Document ${originalname} will not be processed automatically.`,
             })
             .end();
           return;
@@ -937,6 +938,36 @@ function workspaceEndpoints(app) {
           return;
         }
 
+        // Dedup identical re-uploads by content hash. If the exact same bytes
+        // are already embedded in this workspace, reject early so the corpus
+        // does not accumulate duplicate vectors/rows (breaks title→docId
+        // resolution and supersession chains).
+        try {
+          const crypto = require("crypto");
+          const existingDocs = await Document.forWorkspace(currWorkspace.id);
+          const hash = crypto
+            .createHash("sha256")
+            .update(fs.readFileSync(request.file.path))
+            .digest("hex");
+          const alreadyPresent = existingDocs.some((doc) => {
+            const meta = safeJsonParse(doc.metadata, {}) || {};
+            return meta.contentHash === hash;
+          });
+          if (alreadyPresent) {
+            try {
+              if (fs.existsSync(request.file.path))
+                fs.unlinkSync(request.file.path);
+            } catch {}
+            response.status(409).json({
+              success: false,
+              error: `${originalname} is a duplicate of an already-uploaded document. Delete the existing one first to replace it.`,
+            });
+            return;
+          }
+        } catch (e) {
+          console.warn("[upload-and-embed] dedup check skipped:", e.message);
+        }
+
         let uploadMetadata = {};
         try {
           if (request.body?.metadata)
@@ -944,6 +975,15 @@ function workspaceEndpoints(app) {
         } catch {
           uploadMetadata = {};
         }
+        // Stamp contentHash so the collector persists it into the document JSON
+        // and future identical re-uploads are deduped (see dedup check above).
+        try {
+          const crypto = require("crypto");
+          uploadMetadata.contentHash = crypto
+            .createHash("sha256")
+            .update(fs.readFileSync(request.file.path))
+            .digest("hex");
+        } catch {}
         const { success, reason, documents } = await Collector.processDocument(
           originalname,
           uploadMetadata

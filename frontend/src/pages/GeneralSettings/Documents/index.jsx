@@ -933,8 +933,21 @@ function EditMetadataModal({
 
   const isCircular = form.documentType === "circular";
 
+  // Fields the user already provided (upload-form metadata or a prior save)
+  // must never be silently overwritten by auto-suggestion. Seed dirtyRef from
+  // any non-default value already on the document.
+  useEffect(() => {
+    const provided = new Set();
+    if (doc.documentType && doc.documentType !== "other")
+      provided.add("documentType");
+    if (doc.department) provided.add("department");
+    if (doc.documentNumber) provided.add("documentNumber");
+    if (doc.issueDate) provided.add("issueDate");
+    dirtyRef.current = provided;
+  }, [doc.docId]);
+
   // When auto-opened after upload, fetch LLM/regex suggestions and pre-fill
-  // only the fields the user has not already edited.
+  // only the fields the user has not already provided or edited.
   useEffect(() => {
     if (!autoSuggest) return;
     let alive = true;
@@ -946,19 +959,22 @@ function EditMetadataModal({
           setSuggestFailed(true);
           return;
         }
-        setForm((prev) => {
-          const next = { ...prev };
-          if (!dirtyRef.current.has("documentType") && res.documentType)
-            next.documentType = res.documentType;
-          if (!dirtyRef.current.has("department") && res.department)
-            next.department = res.department;
-          if (!dirtyRef.current.has("documentNumber") && res.documentNumber)
-            next.documentNumber = res.documentNumber;
-          if (!dirtyRef.current.has("issueDate") && res.issueDate)
-            next.issueDate = res.issueDate;
-          return next;
-        });
-        setSuggestApplied(true);
+        // Compute which fields would actually change BEFORE updating state so we
+        // can decide whether to show the "auto-filled" banner correctly.
+        const pending = {};
+        if (!dirtyRef.current.has("documentType") && res.documentType)
+          pending.documentType = res.documentType;
+        if (!dirtyRef.current.has("department") && res.department)
+          pending.department = res.department;
+        if (!dirtyRef.current.has("documentNumber") && res.documentNumber)
+          pending.documentNumber = res.documentNumber;
+        if (!dirtyRef.current.has("issueDate") && res.issueDate)
+          pending.issueDate = res.issueDate;
+
+        if (Object.keys(pending).length > 0) {
+          setForm((prev) => ({ ...prev, ...pending }));
+          setSuggestApplied(true);
+        }
       })
       .catch(() => {
         if (!alive) return;
@@ -1050,7 +1066,10 @@ function EditMetadataModal({
               weight="fill"
               className="flex-shrink-0 mt-0.5"
             />
-            <span>Auto-filled from the document — please verify and save.</span>
+            <span>
+              Auto-filled from the document (may use the configured LLM) —
+              please verify and save.
+            </span>
           </div>
         )}
         {suggestFailed && (
