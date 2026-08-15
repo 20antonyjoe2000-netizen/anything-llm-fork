@@ -29,6 +29,39 @@ const Document = {
     return { metadata, type, source: this._stripSource(source, type) };
   },
 
+  /**
+   * Normalize optional library metadata fields from a document's metadata blob.
+   * Backwards-compatible: missing keys → "other" / null — never fabricate.
+   * @param {import("@prisma/client").workspace_documents} document
+   * @returns {{ documentType: string, department: string|null, documentNumber: string|null, issueDate: string|null, supersedesDocId: string|null, effectiveDate: string|null, verifiedCurrent: boolean }}
+   */
+  libraryMetadata: function (document) {
+    const meta = safeJsonParse(document.metadata, {}) || {};
+    const VALID_TYPES = ["circular", "sop", "cbs_manual", "form", "other"];
+    return {
+      documentType: VALID_TYPES.includes(meta.documentType)
+        ? meta.documentType
+        : "other",
+      department: meta.department || null,
+      documentNumber: meta.documentNumber || null,
+      issueDate: meta.issueDate || null,
+      supersedesDocId: meta.supersedesDocId || null,
+      effectiveDate: meta.effectiveDate || null,
+      verifiedCurrent: meta.verifiedCurrent === true,
+    };
+  },
+
+  /** @private Keys reserved for library metadata — excluded from vector payload. */
+  _libraryMetadataKeys: [
+    "documentType",
+    "department",
+    "documentNumber",
+    "issueDate",
+    "supersedesDocId",
+    "effectiveDate",
+    "verifiedCurrent",
+  ],
+
   forWorkspace: async function (workspaceId = null) {
     if (!workspaceId) return [];
     return await prisma.workspace_documents.findMany({
@@ -134,9 +167,21 @@ const Document = {
         userId,
       };
 
+      data.workspaceDocId = docId;
+
+      const {
+        documentType: _documentType,
+        department: _department,
+        documentNumber: _documentNumber,
+        issueDate: _issueDate,
+        supersedesDocId: _supersedesDocId,
+        effectiveDate: _effectiveDate,
+        verifiedCurrent: _verifiedCurrent,
+        ...vectorPayload
+      } = data;
       const { vectorized, error } = await VectorDb.addDocumentToNamespace(
         workspace.slug,
-        { ...data, docId },
+        { ...vectorPayload, docId },
         path
       );
 

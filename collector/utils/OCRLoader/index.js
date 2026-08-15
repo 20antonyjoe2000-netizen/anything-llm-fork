@@ -306,7 +306,7 @@ class OCRLoader {
       await Promise.all(workerPool.map((w) => w.terminate().catch(() => {})));
       try {
         fs.rmSync(tmpDir, { recursive: true, force: true });
-      } catch (_) {}
+      } catch {}
     }
 
     return results;

@@ -1,5 +1,7 @@
 const { v4: uuidv4 } = require("uuid");
 const { DocumentManager } = require("../DocumentManager");
+const { Document } = require("../../models/documents");
+const { safeJsonParse } = require("../../utils/http");
 const { WorkspaceChats } = require("../../models/workspaceChats");
 const { WorkspaceParsedFiles } = require("../../models/workspaceParsedFiles");
 const { getVectorDbClass, resolveProviderConnector } = require("../helpers");
@@ -225,6 +227,37 @@ async function streamChatWithWorkspace(
   contextTexts = [...contextTexts, ...filledSources.contextTexts];
   sources = [...sources, ...vectorSearchResults.sources];
 
+  // Enrich sources with stable document identity and page metadata.
+  const needsLookup = sources.some((s) => !s.workspaceDocId);
+  let docTitleMap = null;
+  if (needsLookup) {
+    const wsDocs = await Document.forWorkspace(workspace.id);
+    docTitleMap = new Map();
+    for (const doc of wsDocs) {
+      const meta = safeJsonParse(doc.metadata, {}) || {};
+      const title = meta.title;
+      if (!title) continue;
+      if (docTitleMap.has(title)) {
+        // Title collision — mark ambiguous, never silently pick one.
+        docTitleMap.set(title, "__AMBIGUOUS__");
+      } else {
+        docTitleMap.set(title, doc.docId);
+      }
+    }
+  }
+  for (const source of sources) {
+    source.pageNumber = source.pageNumber || null;
+    if (!source.workspaceDocId && docTitleMap) {
+      const matched = docTitleMap.get(source.title);
+      if (matched && matched !== "__AMBIGUOUS__") {
+        source.workspaceDocId = matched;
+        source.workspaceSlug = workspace.slug;
+      }
+    } else if (source.workspaceDocId) {
+      source.workspaceSlug = workspace.slug;
+    }
+  }
+
   // If no context chunks are found from search, backfill, or pins -  do not
   // let the LLM try to hallucinate a response or use general knowledge and exit early
   if (contextTexts.length === 0) {
@@ -272,6 +305,23 @@ async function streamChatWithWorkspace(
   if (contextTexts.length > 0) {
     contextInstruction =
       "\n\nCRITICAL INSTRUCTION: You MUST answer the user's question using ONLY the Context information provided below. Never use outside knowledge. If the answer cannot be found in the Context, respond with 'I don't have enough information to answer that question based on the available documents.' Format the Context data for readability, but do not add any information not present in it.";
+
+    // Numbered source list for inline [N] citations.
+    // sources[] already excludes backfilled history sources (line 228 uses
+    // vectorSearchResults.sources) so these numbers are the user-facing
+    // citation references.
+    const sourceList = sources
+      .map((src, idx) => {
+        const page = src.pageNumber ? ` — Page ${src.pageNumber}` : "";
+        return `[${idx + 1}] ${src.title}${page}`;
+      })
+      .join("\n");
+    contextInstruction +=
+      `\n\nWhen you reference information from the context, cite sources ` +
+      `using [1], [2], etc. corresponding to the numbered sources below. ` +
+      `Place the citation number immediately after the relevant ` +
+      `statement. Use the source numbers exactly as shown below.\n` +
+      sourceList;
   }
 
   const messages = await LLMConnector.compressMessages(

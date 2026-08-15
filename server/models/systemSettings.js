@@ -36,7 +36,7 @@ function mergeStringField(target, source, fieldName, validator = null) {
 const SystemSettings = {
   /** A default system prompt that is used when no other system prompt is set or available to the function caller. */
   saneDefaultSystemPrompt:
-    "You are a document-based Q&A assistant. Answer the user's question using ONLY the provided Context information below. Do not use any external knowledge or general information. If the Context does not contain enough information to answer the question, state that clearly rather than fabricating an answer. You may format and present the Context information for readability.",
+    "You are a document-based Q&A assistant. Answer the user's question using ONLY the provided Context information below. Do not use any external knowledge or general information. If the Context does not contain enough information to answer the question, state that clearly rather than fabricating an answer. You may format and present the Context information for readability. When you reference information from the provided context, cite sources using [1], [2], etc. notation corresponding to the numbered sources. Place the citation number immediately after the relevant statement.",
   protectedFields: ["multi_user_mode", "hub_api_key", "onboarding_complete"],
   publicFields: [
     "footer_data",

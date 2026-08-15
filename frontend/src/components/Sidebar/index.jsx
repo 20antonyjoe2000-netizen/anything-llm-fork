@@ -3,35 +3,89 @@ import {
   Plus,
   List,
   House,
-  Files,
-  BookmarkSimple,
-  Clock,
+  FileText,
+  BookOpen,
+  Monitor,
+  ClipboardText,
+  Folder,
   Gear,
   Question,
 } from "@phosphor-icons/react";
 import useLogo from "@/hooks/useLogo";
 import { Link } from "react-router-dom";
-import paths from "@/utils/paths";
+import paths, { isPathMatch } from "@/utils/paths";
 import { useSidebarToggle, ToggleSidebarButton } from "./SidebarToggle";
 import { NEW_TEMP_CHAT_EVENT } from "@/utils/constants";
+import { useTranslation } from "react-i18next";
 
 function dispatchNewChat() {
   window.dispatchEvent(new CustomEvent(NEW_TEMP_CHAT_EVENT));
 }
 
-const NAV_ITEMS = [
-  { icon: House, label: "Home", to: paths.home() },
-  { icon: Files, label: "Documents", to: paths.settings.documents() },
-  { icon: BookmarkSimple, label: "Bookmarks", to: "#" },
-  { icon: Clock, label: "Chat History", to: "#" },
-  { icon: Gear, label: "Settings", to: paths.settings.interface() },
-];
+function NavLink({ item, location, onClick }) {
+  const isActive = isPathMatch(item.to, location);
+  return (
+    <Link
+      to={item.to}
+      onClick={onClick}
+      className={`flex w-full h-[40px] gap-x-3 px-4 rounded-lg items-center transition-all duration-200 ${
+        isActive
+          ? "bg-white/15 text-white light:!text-white"
+          : "text-white/70 hover:bg-white/10 hover:text-white"
+      }`}
+    >
+      <item.icon className="h-[18px] w-[18px] flex-shrink-0" />
+      <span className="text-sm font-medium">{item.label}</span>
+    </Link>
+  );
+}
+
+function SectionLabel({ children }) {
+  return (
+    <p className="px-4 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-white/40">
+      {children}
+    </p>
+  );
+}
 
 export default function Sidebar() {
+  const { t } = useTranslation();
   const { logo } = useLogo();
   const { showSidebar, setShowSidebar, canToggleSidebar } = useSidebarToggle();
   const location =
     typeof window !== "undefined" ? window.location.pathname : "/";
+
+  const mainItems = [
+    { icon: House, label: t("sidebar.home"), to: paths.home() },
+  ];
+  const knowledgeItems = [
+    {
+      icon: FileText,
+      label: t("sidebar.circulars"),
+      to: paths.documents("circular"),
+    },
+    { icon: BookOpen, label: t("sidebar.sops"), to: paths.documents("sop") },
+    {
+      icon: Monitor,
+      label: t("sidebar.cbsManuals"),
+      to: paths.documents("cbs-manual"),
+    },
+    {
+      icon: ClipboardText,
+      label: t("sidebar.forms"),
+      to: paths.documents("form"),
+    },
+  ];
+  const documentsItem = {
+    icon: Folder,
+    label: "Documents",
+    to: paths.settings.documents(),
+  };
+  const settingsItem = {
+    icon: Gear,
+    label: t("sidebar.settings"),
+    to: paths.settings.interface(),
+  };
 
   return (
     <>
@@ -54,68 +108,60 @@ export default function Sidebar() {
             style={{ backgroundColor: "#003087" }}
           >
             {/* Logo area */}
-            <div className="flex shrink-0 w-full justify-center mt-[18px] mb-3 px-4">
-              <Link to={paths.home()} aria-label="Home">
-                <div className="max-h-[56px]">{logo}</div>
+            <div className="flex shrink-0 w-full justify-center mt-0 mb-2 px-4">
+              <Link to={paths.home()} aria-label={t("sidebar.home")}>
+                <div className="h-[160px] w-full overflow-hidden">{logo}</div>
               </Link>
             </div>
 
             {/* New Chat Button */}
-            <div className="px-3 pb-4">
+            <div className="px-3 pb-4 -mt-8">
               <button
                 onClick={dispatchNewChat}
                 className="flex w-full h-[44px] gap-x-2 rounded-lg justify-center items-center transition-all duration-300"
-                style={{ backgroundColor: "#D4A017" }}
+                style={{ backgroundColor: "#fecf56" }}
               >
                 <Plus className="h-5 w-5 text-white" />
                 <span className="text-white text-sm font-semibold">
-                  New Chat
+                  {t("sidebar.newChat")}
                 </span>
               </button>
             </div>
 
             {/* Navigation Menu */}
-            <nav className="flex flex-col gap-y-1 px-3 flex-grow">
-              {NAV_ITEMS.map((item) => {
-                const isActive = location === item.to;
-                return (
-                  <Link
-                    key={item.label}
-                    to={item.to}
-                    className={`flex w-full h-[40px] gap-x-3 px-4 rounded-lg items-center transition-all duration-200 ${
-                      isActive
-                        ? "bg-white/15 text-white"
-                        : "text-white/70 hover:bg-white/10 hover:text-white"
-                    }`}
-                  >
-                    <item.icon className="h-[18px] w-[18px] flex-shrink-0" />
-                    <span className="text-sm font-medium">{item.label}</span>
-                  </Link>
-                );
-              })}
+            <nav className="flex flex-col gap-y-1 px-3 flex-grow overflow-y-auto">
+              <SectionLabel>{t("sidebar.main")}</SectionLabel>
+              {mainItems.map((item) => (
+                <NavLink key={item.label} item={item} location={location} />
+              ))}
+
+              <SectionLabel>{t("sidebar.knowledge")}</SectionLabel>
+              {knowledgeItems.map((item) => (
+                <NavLink key={item.label} item={item} location={location} />
+              ))}
             </nav>
 
             {/* Bottom section */}
-            <div className="shrink-0 px-3 pb-4 pt-2">
-              {/* Building placeholder */}
-              <BuildingPlaceholder />
+            <div className="shrink-0 px-3 pb-4 pt-2 border-t border-white/10">
+              <NavLink item={documentsItem} location={location} />
+              <NavLink item={settingsItem} location={location} />
 
               {/* Help & Support */}
               <a
                 href="#"
-                className="flex items-center gap-x-2 px-2 py-2 text-white/60 hover:text-white text-xs transition-colors"
+                className="flex items-center gap-x-2 px-4 py-2 mt-1 text-white/60 hover:text-white text-xs transition-colors"
               >
                 <Question className="h-4 w-4" />
-                <span>Help & Support</span>
+                <span>{t("sidebar.helpSupport")}</span>
               </a>
 
               {/* Copyright */}
-              <div className="px-2 pt-2">
+              <div className="px-4 pt-2">
                 <p className="text-white/50 text-xs">
-                  &copy; {new Date().getFullYear()} Indian Bank
+                  &copy; {new Date().getFullYear()} {t("sidebar.indianBank")}
                 </p>
                 <p className="text-white/30 text-[10px] mt-0.5">
-                  Powered by AI
+                  {t("sidebar.staffAi")}
                 </p>
               </div>
             </div>
@@ -126,139 +172,8 @@ export default function Sidebar() {
   );
 }
 
-function BuildingPlaceholder() {
-  return (
-    <div
-      className="w-full h-20 mb-2 rounded-lg flex items-end justify-center overflow-hidden"
-      style={{
-        background:
-          "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(255,255,255,0.05) 100%)",
-      }}
-    >
-      <svg
-        viewBox="0 0 200 60"
-        className="w-full h-full"
-        preserveAspectRatio="xMidYMax meet"
-      >
-        {/* Building base */}
-        <rect
-          x="20"
-          y="20"
-          width="160"
-          height="40"
-          rx="1"
-          fill="rgba(255,255,255,0.08)"
-        />
-        {/* Columns */}
-        <rect
-          x="30"
-          y="10"
-          width="8"
-          height="50"
-          rx="1"
-          fill="rgba(255,255,255,0.06)"
-        />
-        <rect
-          x="50"
-          y="10"
-          width="8"
-          height="50"
-          rx="1"
-          fill="rgba(255,255,255,0.06)"
-        />
-        <rect
-          x="70"
-          y="10"
-          width="8"
-          height="50"
-          rx="1"
-          fill="rgba(255,255,255,0.06)"
-        />
-        <rect
-          x="90"
-          y="10"
-          width="8"
-          height="50"
-          rx="1"
-          fill="rgba(255,255,255,0.06)"
-        />
-        <rect
-          x="110"
-          y="10"
-          width="8"
-          height="50"
-          rx="1"
-          fill="rgba(255,255,255,0.06)"
-        />
-        <rect
-          x="130"
-          y="10"
-          width="8"
-          height="50"
-          rx="1"
-          fill="rgba(255,255,255,0.06)"
-        />
-        <rect
-          x="150"
-          y="10"
-          width="8"
-          height="50"
-          rx="1"
-          fill="rgba(255,255,255,0.06)"
-        />
-        {/* Dome */}
-        <path d="M55 10 Q65 0 75 10" fill="rgba(255,255,255,0.1)" />
-        <path d="M85 10 Q95 -2 105 10" fill="rgba(255,255,255,0.1)" />
-        <path d="M120 10 Q130 -2 140 10" fill="rgba(255,255,255,0.1)" />
-        {/* Windows */}
-        <rect
-          x="40"
-          y="30"
-          width="4"
-          height="6"
-          fill="rgba(255,255,255,0.04)"
-        />
-        <rect
-          x="60"
-          y="30"
-          width="4"
-          height="6"
-          fill="rgba(255,255,255,0.04)"
-        />
-        <rect
-          x="80"
-          y="30"
-          width="4"
-          height="6"
-          fill="rgba(255,255,255,0.04)"
-        />
-        <rect
-          x="100"
-          y="30"
-          width="4"
-          height="6"
-          fill="rgba(255,255,255,0.04)"
-        />
-        <rect
-          x="120"
-          y="30"
-          width="4"
-          height="6"
-          fill="rgba(255,255,255,0.04)"
-        />
-        <rect
-          x="140"
-          y="30"
-          width="4"
-          height="6"
-          fill="rgba(255,255,255,0.04)"
-        />
-      </svg>
-    </div>
-  );
-}
-
 export function SidebarMobileHeader() {
+  const { t } = useTranslation();
   const { logo } = useLogo();
   const [showSidebar, setShowSidebar] = useState(false);
   const [showBgOverlay, setShowBgOverlay] = useState(false);
@@ -275,6 +190,38 @@ export function SidebarMobileHeader() {
     }
     handleBg();
   }, [showSidebar]);
+
+  const mainItems = [
+    { icon: House, label: t("sidebar.home"), to: paths.home() },
+  ];
+  const knowledgeItems = [
+    {
+      icon: FileText,
+      label: t("sidebar.circulars"),
+      to: paths.documents("circular"),
+    },
+    { icon: BookOpen, label: t("sidebar.sops"), to: paths.documents("sop") },
+    {
+      icon: Monitor,
+      label: t("sidebar.cbsManuals"),
+      to: paths.documents("cbs-manual"),
+    },
+    {
+      icon: ClipboardText,
+      label: t("sidebar.forms"),
+      to: paths.documents("form"),
+    },
+  ];
+  const documentsItemMobile = {
+    icon: Folder,
+    label: "Documents",
+    to: paths.settings.documents(),
+  };
+  const settingsItem = {
+    icon: Gear,
+    label: t("sidebar.settings"),
+    to: paths.settings.interface(),
+  };
 
   return (
     <>
@@ -323,50 +270,66 @@ export function SidebarMobileHeader() {
               dispatchNewChat();
               setShowSidebar(false);
             }}
-            className="flex w-full h-[44px] gap-x-2 rounded-lg justify-center items-center mb-4"
-            style={{ backgroundColor: "#D4A017" }}
+            className="flex w-full h-[44px] gap-x-2 rounded-lg justify-center items-center mb-4 transition-all duration-300"
+            style={{ backgroundColor: "#fecf56" }}
           >
             <Plus className="h-5 w-5 text-white" />
-            <span className="text-white text-sm font-semibold">New Chat</span>
+            <span className="text-white text-sm font-semibold">
+              {t("sidebar.newChat")}
+            </span>
           </button>
 
           {/* Navigation */}
           <nav className="flex flex-col gap-y-1 flex-grow">
-            {NAV_ITEMS.map((item) => {
-              const isActive = location === item.to;
-              return (
-                <Link
-                  key={item.label}
-                  to={item.to}
-                  onClick={() => setShowSidebar(false)}
-                  className={`flex w-full h-[40px] gap-x-3 px-4 rounded-lg items-center transition-all duration-200 ${
-                    isActive
-                      ? "bg-white/15 text-white"
-                      : "text-white/70 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <item.icon className="h-[18px] w-[18px] flex-shrink-0" />
-                  <span className="text-sm font-medium">{item.label}</span>
-                </Link>
-              );
-            })}
+            <SectionLabel>{t("sidebar.main")}</SectionLabel>
+            {mainItems.map((item) => (
+              <NavLink
+                key={item.label}
+                item={item}
+                location={location}
+                onClick={() => setShowSidebar(false)}
+              />
+            ))}
+
+            <SectionLabel>{t("sidebar.knowledge")}</SectionLabel>
+            {knowledgeItems.map((item) => (
+              <NavLink
+                key={item.label}
+                item={item}
+                location={location}
+                onClick={() => setShowSidebar(false)}
+              />
+            ))}
+
+            <SectionLabel>{t("sidebar.personal")}</SectionLabel>
+            <NavLink
+              item={documentsItemMobile}
+              location={location}
+              onClick={() => setShowSidebar(false)}
+            />
+            <NavLink
+              item={settingsItem}
+              location={location}
+              onClick={() => setShowSidebar(false)}
+            />
           </nav>
 
           {/* Bottom section */}
-          <div className="shrink-0 pt-2">
-            <BuildingPlaceholder />
+          <div className="shrink-0 pt-2 border-t border-white/10">
             <a
               href="#"
-              className="flex items-center gap-x-2 px-2 py-2 text-white/60 hover:text-white text-xs transition-colors"
+              className="flex items-center gap-x-2 px-4 py-2 text-white/60 hover:text-white text-xs transition-colors"
             >
               <Question className="h-4 w-4" />
-              <span>Help & Support</span>
+              <span>{t("sidebar.helpSupport")}</span>
             </a>
-            <div className="px-2 pt-2">
+            <div className="px-4 pt-2">
               <p className="text-white/50 text-xs">
-                &copy; {new Date().getFullYear()} Indian Bank
+                &copy; {new Date().getFullYear()} {t("sidebar.indianBank")}
               </p>
-              <p className="text-white/30 text-[10px] mt-0.5">Powered by AI</p>
+              <p className="text-white/30 text-[10px] mt-0.5">
+                {t("sidebar.staffAi")}
+              </p>
             </div>
           </div>
         </div>

@@ -28,6 +28,24 @@ const router = createBrowserRouter([
         },
       },
       {
+        path: "/documents",
+        lazy: async () => {
+          const { default: KnowledgeLibrary } = await import(
+            "@/pages/KnowledgeLibrary"
+          );
+          return { element: <PrivateRoute Component={KnowledgeLibrary} /> };
+        },
+      },
+      {
+        path: "/documents/:documentType",
+        lazy: async () => {
+          const { default: KnowledgeLibrary } = await import(
+            "@/pages/KnowledgeLibrary"
+          );
+          return { element: <PrivateRoute Component={KnowledgeLibrary} /> };
+        },
+      },
+      {
         path: "/login",
         element: <Login />,
       },

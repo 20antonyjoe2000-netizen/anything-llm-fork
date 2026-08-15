@@ -76,6 +76,14 @@ class TextSplitter {
           return metadata?.published || null;
         },
       },
+      pageNumber: {
+        as: "pageNumber",
+        pluck: (metadata) => {
+          return metadata?.pageNumber != null
+            ? String(metadata.pageNumber)
+            : null;
+        },
+      },
       chunkSource: {
         as: "source",
         pluck: (metadata) => {

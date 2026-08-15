@@ -34,10 +34,11 @@ import paths from "@/utils/paths";
 import QuickActions from "@/components/lib/QuickActions";
 import SuggestedMessages from "@/components/lib/SuggestedMessages";
 import ChatSettingsMenu from "./ChatSettingsMenu";
-import WorkspaceModelPicker from "./WorkspaceModelPicker";
+import AssistantBadge from "@/components/AssistantBadge";
 import { ChatSidebarProvider } from "./ChatSidebar";
 import SourcesSidebar from "./SourcesSidebar";
 import MemoriesSidebar from "./MemoriesSidebar";
+import PDFViewerSidebar from "./PDFViewerSidebar";
 import DocumentsSidebar from "./DocumentsSidebar";
 
 export default function ChatContainer({
@@ -476,7 +477,7 @@ export default function ChatContainer({
             }}
           >
             {isMobile && <SidebarMobileHeader />}
-            <WorkspaceModelPicker workspaceSlug={workspace.slug} />
+            <AssistantBadge slug={workspace.slug} />
             <DnDFileUploaderWrapper>
               <div className="flex flex-col h-full w-full items-center justify-center">
                 <div className="flex flex-col items-center w-full max-w-[750px]">
@@ -486,7 +487,7 @@ export default function ChatContainer({
                     className="h-12 w-auto mb-6"
                     style={{
                       filter:
-                        "brightness(0) saturate(100%) invert(48%) sepia(63%) saturate(485%) hue-rotate(11deg) brightness(91%) contrast(91%)",
+                        "brightness(0) saturate(100%) invert(89%) sepia(18%) saturate(1648%) hue-rotate(351deg) brightness(101%) contrast(97%)",
                     }}
                   />
                   <h1
@@ -510,20 +511,7 @@ export default function ChatContainer({
                     attachments={files}
                     centered={true}
                   />
-                  <QuickActions
-                    hasAvailableWorkspace={!!workspace}
-                    onCreateAgent={() => navigate(paths.settings.agentSkills())}
-                    onEditWorkspace={() =>
-                      navigate(
-                        paths.workspace.settings.generalAppearance(
-                          workspace.slug
-                        )
-                      )
-                    }
-                    onUploadDocument={() =>
-                      document.getElementById("dnd-chat-file-uploader")?.click()
-                    }
-                  />
+                  <QuickActions sendCommand={sendCommand} />
                 </div>
                 <SuggestedMessages
                   suggestedMessages={workspace?.suggestedMessages}
@@ -536,6 +524,7 @@ export default function ChatContainer({
           </div>
           <MemoriesSidebar workspace={workspace} />
           <DocumentsSidebar workspace={workspace} />
+          <PDFViewerSidebar />
         </div>
       </ChatSidebarProvider>
     );
@@ -554,7 +543,7 @@ export default function ChatContainer({
         />
         <div className="flex-1 min-w-0 relative md:rounded-[16px] bg-zinc-900 light:bg-white text-white light:text-slate-900 h-full overflow-hidden border-none light:border-solid light:border light:border-theme-modal-border">
           {isMobile && <SidebarMobileHeader />}
-          <WorkspaceModelPicker workspaceSlug={workspace.slug} />
+          <AssistantBadge slug={workspace.slug} />
           <DnDFileUploaderWrapper>
             <div className="flex flex-col h-full w-full pb-20 md:pb-0">
               <div className="contents">

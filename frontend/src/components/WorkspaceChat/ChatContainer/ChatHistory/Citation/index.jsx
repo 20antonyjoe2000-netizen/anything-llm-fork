@@ -17,7 +17,7 @@ import GoogleCalendarLogo from "@/pages/Admin/Agents/GoogleCalendarSkillPanel/go
 import OutlookLogo from "@/pages/Admin/Agents/OutlookSkillPanel/outlook.png";
 import { toPercentString } from "@/utils/numbers";
 import { useTranslation } from "react-i18next";
-import { useSourcesSidebar } from "../../ChatSidebar";
+import { useSourcesSidebar, usePDFViewerSidebar } from "../../ChatSidebar";
 
 const CIRCLE_ICONS = {
   file: FileText,
@@ -108,17 +108,38 @@ export function SourceTypeCircle({
 }
 
 export function combineLikeSources(sources) {
+  const indexed = sources.map((s, i) => ({ ...s, citationIndex: i + 1 }));
   const combined = {};
-  sources.forEach((source) => {
-    const { id, title, text, chunkSource = "", score = null } = source;
+  indexed.forEach((source) => {
+    const {
+      id,
+      title,
+      text,
+      chunkSource = "",
+      score = null,
+      workspaceDocId,
+      workspaceSlug,
+      pageNumber,
+      citationIndex,
+    } = source;
     if (combined.hasOwnProperty(title)) {
-      combined[title].chunks.push({ id, text, chunkSource, score });
+      combined[title].chunks.push({
+        id,
+        text,
+        chunkSource,
+        score,
+        pageNumber,
+        citationIndex,
+      });
       combined[title].references += 1;
     } else {
       combined[title] = {
         title,
-        chunks: [{ id, text, chunkSource, score }],
+        chunks: [{ id, text, chunkSource, score, pageNumber, citationIndex }],
         references: 1,
+        workspaceDocId,
+        workspaceSlug,
+        pageNumber,
       };
     }
   });
@@ -195,9 +216,28 @@ export function omitChunkHeader(text) {
 }
 
 export function CitationDetailModal({ source, onClose }) {
-  const { references, title, chunks } = source;
+  const {
+    references,
+    title,
+    chunks,
+    pageNumber,
+    workspaceDocId,
+    workspaceSlug,
+  } = source;
   const { isUrl, text: webpageUrl, href: linkTo } = parseChunkSource(source);
   const { t } = useTranslation();
+  const { openPDFViewer } = usePDFViewerSidebar();
+  const canOpenPDF = !!(workspaceDocId && workspaceSlug);
+
+  const handleOpenPDF = () => {
+    onClose();
+    openPDFViewer({
+      workspaceDocId,
+      workspaceSlug,
+      pageNumber: pageNumber || 1,
+      docTitle: title,
+    });
+  };
 
   return (
     <ModalWrapper isOpen={!!source}>
@@ -227,6 +267,11 @@ export function CitationDetailModal({ source, onClose }) {
           {references > 1 && (
             <p className="text-xs text-zinc-400 light:text-slate-500 mt-2">
               Referenced {references} times.
+            </p>
+          )}
+          {pageNumber && !isUrl && (
+            <p className="text-xs text-zinc-400 light:text-slate-500 mt-1">
+              Page {pageNumber}
             </p>
           )}
           <button
@@ -276,6 +321,19 @@ export function CitationDetailModal({ source, onClose }) {
                 )}
               </Fragment>
             ))}
+            {canOpenPDF && (
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  onClick={handleOpenPDF}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors"
+                  style={{ backgroundColor: "#003087", color: "#fff" }}
+                >
+                  <FileText className="h-4 w-4" />
+                  <span>Open PDF</span>
+                </button>
+              </div>
+            )}
             <div className="mb-6"></div>
           </div>
         </div>

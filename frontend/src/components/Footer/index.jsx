@@ -59,10 +59,7 @@ export default function Footer() {
               data-tooltip-id="footer-item"
               data-tooltip-content="View Source Code"
             >
-              <GithubLogo
-                weight="fill"
-                className="h-5 w-5 text-white"
-              />
+              <GithubLogo weight="fill" className="h-5 w-5 text-white" />
             </Link>
           </div>
           <div className="flex w-fit">
@@ -75,10 +72,7 @@ export default function Footer() {
               data-tooltip-id="footer-item"
               data-tooltip-content="Open AnythingLLM help docs"
             >
-              <BookOpen
-                weight="fill"
-                className="h-5 w-5 text-white"
-              />
+              <BookOpen weight="fill" className="h-5 w-5 text-white" />
             </Link>
           </div>
           <div className="flex w-fit">
@@ -91,10 +85,7 @@ export default function Footer() {
               data-tooltip-id="footer-item"
               data-tooltip-content="Join the AnythingLLM Discord"
             >
-              <DiscordLogo
-                weight="fill"
-                className="h-5 w-5 text-white"
-              />
+              <DiscordLogo weight="fill" className="h-5 w-5 text-white" />
             </Link>
           </div>
           {!isMobile && <SettingsButton />}

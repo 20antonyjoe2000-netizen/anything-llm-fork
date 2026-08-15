@@ -1,4 +1,61 @@
 const TRANSLATIONS = {
+  sidebar: {
+    main: "MAIN",
+    knowledge: "KNOWLEDGE",
+    personal: "PERSONAL",
+    home: "Home",
+    documents: "Documents",
+    circulars: "Circulars",
+    sops: "SOPs",
+    cbsManuals: "CBS Manuals",
+    forms: "Forms & Downloads",
+    settings: "Settings",
+    helpSupport: "Help & Support",
+    newChat: "New Chat",
+    indianBank: "Indian Bank",
+    staffAi: "Staff Knowledge & Operations Assistant",
+  },
+  assistant: {
+    name: "Indian Bank Knowledge Assistant",
+    updated: "Knowledge Base Updated:",
+  },
+  knowledge: {
+    title: "Knowledge Library",
+    subtitle:
+      "Search circulars, SOPs, CBS manuals, forms and operational documents.",
+    searchPlaceholder: "Search documents, circular numbers, products...",
+    tabs: {
+      all: "All",
+      circular: "Circulars",
+      sop: "SOPs",
+      cbs_manual: "CBS Manuals",
+      form: "Forms",
+    },
+    download: "Download",
+    updated: "Updated",
+    metadata: "Indexed",
+    noOriginal: "no original file",
+    errorTitle: "Unable to search the knowledge base.",
+    errorBody: "Please try again.",
+    emptyTitle: "No documents in this knowledge base yet.",
+    emptyBody:
+      "Documents added by your administrator will appear here once indexed.",
+    noResultsTitle: "No documents found.",
+    noResultsBody: "Try changing your search.",
+    categorizationNote:
+      "Document categories (Circulars, SOPs, CBS Manuals, Forms) will appear here once metadata is enabled.",
+    current: "CURRENT",
+    superseded: "SUPERSEDED",
+    supersedes: "Supersedes",
+    supersededBy: "Superseded by",
+    effectiveDate: "Effective",
+    instructionHistory: "Instruction History",
+    instructionHistoryHide: "Hide History",
+    multipleSuperseding:
+      "Multiple circulars are linked as superseding this document.",
+    linkedCircularNotFound: "Linked circular could not be found.",
+    ambiguousChain: "Instruction history has multiple linked successors.",
+  },
   onboarding: {
     home: {
       welcome: "Welcome",
@@ -140,9 +197,23 @@ const TRANSLATIONS = {
   "main-page": {
     greeting: "How can I help you today?",
     quickActions: {
-      createAgent: "Create an Agent",
-      editWorkspace: "Edit Workspace",
-      uploadDocument: "Upload a Document",
+      browseDocuments: "Browse Documents",
+      browseDocumentsDesc: "Search circulars, SOPs, manuals and forms",
+      askKyc: "Ask about KYC",
+      askKycDesc: "Latest KYC instructions and declarations",
+      askKycPrompt: "What is the latest KYC instruction?",
+      askLocker: "Ask about Lockers",
+      askLockerDesc: "Locker charges and account procedures",
+      askLockerPrompt: "Find the latest circular regarding locker charges",
+      askRdClosure: "Ask about CBS procedures",
+      askRdClosureDesc: "Step-by-step CBS operations and troubleshooting",
+      askRdClosurePrompt: "How do I close an RD in CBS?",
+    },
+    suggested: {
+      openAccount: "What documents are required for opening a current account?",
+      lockerCharges: "Find the latest circular regarding locker charges",
+      closeRd: "How do I close an RD in CBS?",
+      latestKyc: "What is the latest KYC instruction?",
     },
   },
   "new-workspace": {

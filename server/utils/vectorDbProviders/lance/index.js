@@ -356,13 +356,36 @@ class LanceDb extends VectorDatabase {
         chunkHeaderMeta: TextSplitter.buildHeaderMeta(metadata),
         chunkPrefix: EmbedderEngine?.embeddingPrefix,
       });
-      const textChunks = await textSplitter.splitText(pageContent);
+      // Page-aware chunking: split by \f (form feed), chunk each page separately.
+      const pages = pageContent.split("\f").filter((p) => p.trim());
+      const allChunks = [];
+      const allPages = [];
+      if (pages.length > 1) {
+        for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
+          const pageText = pages[pageIdx];
+          if (!pageText.trim()) continue;
+          const pageChunks = await textSplitter.splitText(pageText);
+          for (const chunk of pageChunks) {
+            allChunks.push(chunk);
+            allPages.push(pageIdx + 1);
+          }
+        }
+        this.logger(
+          "Snippets created from",
+          pages.length,
+          "pages:",
+          allChunks.length
+        );
+      } else {
+        const textChunks = await textSplitter.splitText(pageContent);
+        allChunks.push(...textChunks);
+        this.logger("Snippets created from document:", allChunks.length);
+      }
 
-      this.logger("Snippets created from document:", textChunks.length);
       const documentVectors = [];
       const vectors = [];
       const submissions = [];
-      const vectorValues = await EmbedderEngine.embedChunks(textChunks);
+      const vectorValues = await EmbedderEngine.embedChunks(allChunks);
 
       if (!!vectorValues && vectorValues.length > 0) {
         for (const [i, vector] of vectorValues.entries()) {
@@ -372,7 +395,11 @@ class LanceDb extends VectorDatabase {
             // [DO NOT REMOVE]
             // LangChain will be unable to find your text if you embed manually and dont include the `text` key.
             // https://github.com/hwchase17/langchainjs/blob/2def486af734c0ca87285a48f1a04c057ab74bdf/langchain/src/vectorstores/pinecone.ts#L64
-            metadata: { ...metadata, text: textChunks[i] },
+            metadata: {
+              ...metadata,
+              pageNumber: allPages.length > 0 ? allPages[i] : null,
+              text: allChunks[i],
+            },
           };
 
           vectors.push(vectorRecord);

@@ -7,6 +7,7 @@ import {
   Download,
   CheckCircle,
   CircleNotch,
+  PencilSimple,
 } from "@phosphor-icons/react";
 import Workspace from "@/models/workspace";
 import WorkspaceDocuments from "@/models/workspaceDocuments";
@@ -71,19 +72,38 @@ function disconnectEmbedProgress() {
   }
 }
 
+const DOC_TYPES = [
+  { value: "other", label: "Other" },
+  { value: "circular", label: "Circular" },
+  { value: "sop", label: "SOP" },
+  { value: "cbs_manual", label: "CBS Manual" },
+  { value: "form", label: "Form" },
+];
+
 export default function DocumentsSettings() {
   const [loading, setLoading] = useState(true);
   const [documents, setDocuments] = useState([]);
   const [processorOnline, setProcessorOnline] = useState(false);
   const [files, setFiles] = useState([]);
   const [progressItems, setProgressItems] = useState({});
+  const [uploadMeta, setUploadMeta] = useState({
+    documentType: "other",
+    department: "",
+    documentNumber: "",
+    issueDate: "",
+  });
+  const [editingDoc, setEditingDoc] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [bulkModel, setBulkModel] = useState({
+    documentType: "",
+    department: "",
+  });
+  const [showBulkConfirm, setShowBulkConfirm] = useState(false);
   const activeUploads = useRef(0);
 
   const fetchDocuments = useCallback(async () => {
-    const ws = await Workspace.bySlug(GLOBAL_WORKSPACE_SLUG);
-    if (ws?.documents) {
-      setDocuments(ws.documents);
-    }
+    const docs = await WorkspaceDocuments.list(GLOBAL_WORKSPACE_SLUG);
+    setDocuments(docs);
     setLoading(false);
   }, []);
 
@@ -122,6 +142,15 @@ export default function DocumentsSettings() {
       const xhr = new XMLHttpRequest();
       const formData = new FormData();
       formData.append("file", item.file, item.file.name);
+      formData.append(
+        "metadata",
+        JSON.stringify({
+          documentType: item.documentType || "other",
+          department: item.department || "",
+          documentNumber: item.documentNumber || "",
+          issueDate: item.issueDate || "",
+        })
+      );
       let uploadPhaseDone = false;
 
       updateProgress(item.uid, {
@@ -188,7 +217,15 @@ export default function DocumentsSettings() {
 
   const onDrop = useCallback(
     (acceptedFiles, rejections) => {
-      const newAccepted = acceptedFiles.map((file) => ({ uid: v4(), file }));
+      const currentMeta = { ...uploadMeta };
+      const newAccepted = acceptedFiles.map((file) => ({
+        uid: v4(),
+        file,
+        documentType: currentMeta.documentType,
+        department: currentMeta.department,
+        documentNumber: currentMeta.documentNumber,
+        issueDate: currentMeta.issueDate,
+      }));
       const newRejected = rejections.map((file) => ({
         uid: v4(),
         file: file.file,
@@ -199,7 +236,7 @@ export default function DocumentsSettings() {
       activeUploads.current += newAccepted.length;
       newAccepted.forEach((item) => beginUpload(item));
     },
-    [beginUpload]
+    [beginUpload, uploadMeta]
   );
 
   const handleDelete = useCallback(async (docpath, filename) => {
@@ -247,11 +284,9 @@ export default function DocumentsSettings() {
     disabled: !processorOnline,
   });
 
-  const hasActiveUploads =
-    activeUploads.current > 0 ||
-    Object.values(progressItems).some(
-      (p) => p.status !== "complete" && p.status !== "failed"
-    );
+  const hasActiveUploads = Object.values(progressItems).some(
+    (p) => p.status !== "complete" && p.status !== "failed"
+  );
 
   return (
     <div className="w-screen h-screen overflow-hidden bg-theme-bg-container flex">
@@ -315,6 +350,88 @@ export default function DocumentsSettings() {
             </div>
           </div>
 
+          {/* Upload classification metadata */}
+          <div className="mt-4 w-full max-w-[560px]">
+            <details className="group">
+              <summary className="text-xs font-semibold text-theme-text-secondary cursor-pointer hover:text-theme-text-primary transition-colors">
+                Document Classification (optional)
+              </summary>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-theme-text-secondary mb-1">
+                    Document Type
+                  </label>
+                  <select
+                    value={uploadMeta.documentType}
+                    onChange={(e) =>
+                      setUploadMeta((p) => ({
+                        ...p,
+                        documentType: e.target.value,
+                      }))
+                    }
+                    className="w-full h-9 px-2 rounded-lg bg-theme-bg-primary border border-theme-modal-border text-xs text-theme-text-primary focus:outline-none"
+                  >
+                    {DOC_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-theme-text-secondary mb-1">
+                    Department
+                  </label>
+                  <input
+                    type="text"
+                    value={uploadMeta.department}
+                    onChange={(e) =>
+                      setUploadMeta((p) => ({
+                        ...p,
+                        department: e.target.value,
+                      }))
+                    }
+                    placeholder="e.g. Retail Banking"
+                    className="w-full h-9 px-2 rounded-lg bg-theme-bg-primary border border-theme-modal-border text-xs text-theme-text-primary placeholder-theme-text-secondary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-theme-text-secondary mb-1">
+                    Document Number
+                  </label>
+                  <input
+                    type="text"
+                    value={uploadMeta.documentNumber}
+                    onChange={(e) =>
+                      setUploadMeta((p) => ({
+                        ...p,
+                        documentNumber: e.target.value,
+                      }))
+                    }
+                    placeholder="e.g. CO/DBD/31/2026"
+                    className="w-full h-9 px-2 rounded-lg bg-theme-bg-primary border border-theme-modal-border text-xs text-theme-text-primary placeholder-theme-text-secondary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-theme-text-secondary mb-1">
+                    Issue Date
+                  </label>
+                  <input
+                    type="date"
+                    value={uploadMeta.issueDate}
+                    onChange={(e) =>
+                      setUploadMeta((p) => ({
+                        ...p,
+                        issueDate: e.target.value,
+                      }))
+                    }
+                    className="w-full h-9 px-2 rounded-lg bg-theme-bg-primary border border-theme-modal-border text-xs text-theme-text-primary focus:outline-none"
+                  />
+                </div>
+              </div>
+            </details>
+          </div>
+
           <div className="mt-8 w-full max-w-[560px]">
             <div className="flex items-center justify-between pb-3">
               <p className="text-sm font-semibold text-theme-text-primary">
@@ -337,11 +454,134 @@ export default function DocumentsSettings() {
                     doc={doc}
                     onDelete={handleDelete}
                     onDownload={handleDownload}
+                    onEdit={() => setEditingDoc(doc)}
+                    selected={selectedIds.has(doc.docId)}
+                    onToggleSelect={() =>
+                      setSelectedIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(doc.docId)) next.delete(doc.docId);
+                        else next.add(doc.docId);
+                        return next;
+                      })
+                    }
                   />
                 ))}
               </div>
             )}
           </div>
+
+          {/* Bulk action bar */}
+          {selectedIds.size > 1 && (
+            <div className="mt-4 w-full max-w-[560px] p-3 rounded-lg bg-theme-bg-primary border border-theme-modal-border">
+              <p className="text-xs font-semibold text-theme-text-primary mb-2">
+                {selectedIds.size} documents selected
+              </p>
+              <div className="flex items-center gap-2 mb-2">
+                <select
+                  value={bulkModel.documentType}
+                  onChange={(e) =>
+                    setBulkModel((p) => ({
+                      ...p,
+                      documentType: e.target.value,
+                    }))
+                  }
+                  className="flex-1 h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary focus:outline-none"
+                >
+                  <option value="">Document Type...</option>
+                  {DOC_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={bulkModel.department}
+                  onChange={(e) =>
+                    setBulkModel((p) => ({ ...p, department: e.target.value }))
+                  }
+                  placeholder="Department"
+                  className="flex-1 h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary placeholder-theme-text-secondary focus:outline-none"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBulkConfirm(true)}
+                  className="h-8 px-3 rounded-lg text-xs font-semibold"
+                  style={{ backgroundColor: "#fecf56", color: "#1f2a37" }}
+                  disabled={!bulkModel.documentType && !bulkModel.department}
+                >
+                  Apply
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedIds(new Set());
+                    setBulkModel({ documentType: "", department: "" });
+                  }}
+                  className="h-8 px-3 rounded-lg text-xs font-semibold bg-transparent border border-theme-modal-border text-theme-text-secondary"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Bulk confirm modal */}
+          {showBulkConfirm && (
+            <BulkConfirmModal
+              count={selectedIds.size}
+              documentType={bulkModel.documentType}
+              department={bulkModel.department}
+              onConfirm={async () => {
+                try {
+                  const res = await fetch(
+                    `${API_BASE}/workspace/${GLOBAL_WORKSPACE_SLUG}/documents/bulk-metadata`,
+                    {
+                      method: "PATCH",
+                      headers: {
+                        "Content-Type": "application/json",
+                        ...baseHeaders(),
+                      },
+                      body: JSON.stringify({
+                        docIds: [...selectedIds],
+                        ...(bulkModel.documentType && {
+                          documentType: bulkModel.documentType,
+                        }),
+                        ...(bulkModel.department && {
+                          department: bulkModel.department,
+                        }),
+                      }),
+                    }
+                  );
+                  if (!res.ok) throw new Error("Bulk update failed");
+                  showToast(`Updated ${selectedIds.size} documents`, "success");
+                  setSelectedIds(new Set());
+                  setBulkModel({ documentType: "", department: "" });
+                  setShowBulkConfirm(false);
+                  fetchDocuments();
+                } catch (e) {
+                  showToast(`Bulk update failed: ${e.message}`, "error");
+                }
+              }}
+              onCancel={() => setShowBulkConfirm(false)}
+            />
+          )}
+
+          {/* Single document metadata editor modal */}
+          {editingDoc && (
+            <EditMetadataModal
+              doc={editingDoc}
+              allDocs={documents}
+              onClose={() => setEditingDoc(null)}
+              onSaved={() => {
+                setEditingDoc(null);
+                fetchDocuments();
+              }}
+              DOC_TYPES={DOC_TYPES}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -473,7 +713,14 @@ function formatMs(ms) {
   return `${m}m ${s % 60}s`;
 }
 
-function DocumentRow({ doc, onDelete, onDownload }) {
+function DocumentRow({
+  doc,
+  onDelete,
+  onDownload,
+  onEdit,
+  selected,
+  onToggleSelect,
+}) {
   const [deleting, setDeleting] = useState(false);
   const filename = doc.filename || doc.title || "Untitled";
   const ext = doc.extension || filename.split(".").pop() || "";
@@ -481,6 +728,14 @@ function DocumentRow({ doc, onDelete, onDownload }) {
 
   return (
     <div className="flex items-center gap-x-3 p-3 rounded-lg bg-theme-bg-primary border border-theme-modal-border">
+      {onToggleSelect && (
+        <input
+          type="checkbox"
+          checked={!!selected}
+          onChange={onToggleSelect}
+          className="flex-shrink-0 w-4 h-4 rounded border-theme-modal-border accent-primary-button"
+        />
+      )}
       <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-theme-bg-secondary flex items-center justify-center">
         <span className="text-xs font-bold text-theme-text-secondary uppercase">
           {ext.slice(0, 4)}
@@ -498,6 +753,15 @@ function DocumentRow({ doc, onDelete, onDownload }) {
         </p>
       </div>
       <div className="flex items-center gap-x-2 flex-shrink-0">
+        {onEdit && (
+          <button
+            onClick={() => onEdit(doc)}
+            className="p-1.5 rounded-lg hover:bg-theme-bg-secondary text-theme-text-secondary hover:text-theme-text-primary transition-colors"
+            title="Edit classification"
+          >
+            <PencilSimple className="w-4 h-4" />
+          </button>
+        )}
         {hasOriginal && (
           <button
             onClick={() => onDownload(doc.docId, filename)}
@@ -519,6 +783,392 @@ function DocumentRow({ doc, onDelete, onDownload }) {
         >
           <Trash className="w-4 h-4" />
         </button>
+      </div>
+    </div>
+  );
+}
+
+function CircularSearchPicker({ circulars, onSelect }) {
+  const [search, setSearch] = useState("");
+
+  const filtered = circulars.filter((c) => {
+    const q = search.toLowerCase();
+    return (
+      (c.documentNumber || "").toLowerCase().includes(q) ||
+      (c.title || "").toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="relative">
+      <input
+        type="text"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search circular number or title..."
+        className="w-full h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary placeholder-theme-text-secondary focus:outline-none"
+      />
+      {search && filtered.length > 0 && (
+        <div className="absolute z-10 mt-1 w-full rounded-lg bg-theme-bg-primary border border-theme-modal-border shadow-lg max-h-48 overflow-y-auto">
+          {filtered.slice(0, 5).map((c) => (
+            <button
+              key={c.docId}
+              type="button"
+              onClick={() => {
+                onSelect(c.docId);
+                setSearch("");
+              }}
+              className="w-full text-left px-3 py-2 text-xs hover:bg-theme-bg-secondary transition-colors"
+            >
+              <span className="font-medium text-theme-text-primary">
+                {c.documentNumber || c.title}
+              </span>
+              {c.title && c.documentNumber && (
+                <span className="block text-theme-text-secondary">
+                  {c.title}
+                </span>
+              )}
+              {c.issueDate && (
+                <span className="block text-theme-text-secondary">
+                  {new Date(c.issueDate).toLocaleDateString(undefined, {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </span>
+              )}
+            </button>
+          ))}
+          {filtered.length > 5 && (
+            <p className="px-3 py-1.5 text-[10px] text-theme-text-secondary">
+              {filtered.length - 5} more results...
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SelectedCircular({ docId, allDocs, onRemove }) {
+  const target = allDocs.find((d) => d.docId === docId);
+  if (!target) return null;
+
+  return (
+    <div className="flex items-center justify-between bg-theme-bg-secondary border border-theme-modal-border rounded-lg px-3 py-2">
+      <div className="min-w-0 flex-1">
+        <span className="text-xs font-medium text-theme-text-primary block truncate">
+          {target.documentNumber || target.title}
+        </span>
+        {target.title && target.documentNumber && (
+          <span className="text-[10px] text-theme-text-secondary block truncate">
+            {target.title}
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="ml-2 flex-shrink-0 text-theme-text-secondary hover:text-red-400 transition-colors text-sm leading-none"
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+
+function EditMetadataModal({ doc, allDocs, onClose, onSaved, DOC_TYPES }) {
+  const [form, setForm] = useState({
+    documentType: doc.documentType || "other",
+    department: doc.department || "",
+    documentNumber: doc.documentNumber || "",
+    issueDate: doc.issueDate || "",
+    supersedesDocId: doc.supersedesDocId || null,
+    effectiveDate: doc.effectiveDate || "",
+    verifiedCurrent: doc.verifiedCurrent || false,
+  });
+  const [saving, setSaving] = useState(false);
+
+  const isCircular = form.documentType === "circular";
+
+  const circularCandidates = (allDocs || []).filter(
+    (d) =>
+      d.documentType === "circular" &&
+      d.docId !== doc.docId &&
+      d.docId !== form.supersedesDocId
+  );
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const toSend = {};
+      if (form.documentType !== (doc.documentType || "other"))
+        toSend.documentType = form.documentType;
+      if (form.department !== (doc.department || ""))
+        toSend.department = form.department;
+      if (form.documentNumber !== (doc.documentNumber || ""))
+        toSend.documentNumber = form.documentNumber;
+      if (form.issueDate !== (doc.issueDate || ""))
+        toSend.issueDate = form.issueDate;
+      if (form.supersedesDocId !== (doc.supersedesDocId || null))
+        toSend.supersedesDocId = form.supersedesDocId;
+      if (form.effectiveDate !== (doc.effectiveDate || ""))
+        toSend.effectiveDate = form.effectiveDate || null;
+      if (form.verifiedCurrent !== (doc.verifiedCurrent || false))
+        toSend.verifiedCurrent = form.verifiedCurrent;
+
+      if (Object.keys(toSend).length === 0) {
+        showToast("No changes made", "info");
+        onClose();
+        return;
+      }
+
+      const res = await fetch(
+        `${API_BASE}/workspace/${GLOBAL_WORKSPACE_SLUG}/documents/${doc.docId}/metadata`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", ...baseHeaders() },
+          body: JSON.stringify(toSend),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Update failed");
+      showToast("Classification updated", "success");
+      onSaved();
+    } catch (e) {
+      showToast(`Update failed: ${e.message}`, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="bg-theme-bg-primary border border-theme-modal-border rounded-xl p-5 w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
+        <p className="text-sm font-semibold text-theme-text-primary mb-4">
+          Edit Classification
+        </p>
+        <div className="space-y-3">
+          <div>
+            <label className="block text-xs text-theme-text-secondary mb-1">
+              Document Type
+            </label>
+            <select
+              value={form.documentType}
+              onChange={(e) => {
+                const newType = e.target.value;
+                setForm((p) => ({
+                  ...p,
+                  documentType: newType,
+                  supersedesDocId:
+                    newType === "circular" ? p.supersedesDocId : null,
+                  verifiedCurrent: false,
+                }));
+              }}
+              className="w-full h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary focus:outline-none"
+            >
+              {DOC_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs text-theme-text-secondary mb-1">
+              Department
+            </label>
+            <input
+              type="text"
+              value={form.department}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, department: e.target.value }))
+              }
+              placeholder="e.g. Retail Banking"
+              className="w-full h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary placeholder-theme-text-secondary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-theme-text-secondary mb-1">
+              Document Number
+            </label>
+            <input
+              type="text"
+              value={form.documentNumber}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, documentNumber: e.target.value }))
+              }
+              placeholder="e.g. CO/DBD/31/2026"
+              className="w-full h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary placeholder-theme-text-secondary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-theme-text-secondary mb-1">
+              Issue Date
+            </label>
+            <input
+              type="date"
+              value={form.issueDate}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, issueDate: e.target.value }))
+              }
+              className="w-full h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs text-theme-text-secondary mb-1">
+              Effective Date
+            </label>
+            <input
+              type="date"
+              value={form.effectiveDate}
+              onChange={(e) =>
+                setForm((p) => ({
+                  ...p,
+                  effectiveDate: e.target.value,
+                }))
+              }
+              className="w-full h-9 px-2 rounded-lg bg-theme-bg-secondary border border-theme-modal-border text-xs text-theme-text-primary focus:outline-none"
+            />
+          </div>
+
+          {isCircular && (
+            <div className="border-t border-theme-modal-border pt-3 mt-4">
+              <p className="text-xs font-semibold text-theme-text-primary mb-3">
+                Supersession (Circular Only)
+              </p>
+
+              <div className="space-y-3">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.verifiedCurrent}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        verifiedCurrent: e.target.checked,
+                      }))
+                    }
+                    className="w-4 h-4 rounded accent-[#003087]"
+                  />
+                  <span className="text-xs text-theme-text-primary">
+                    Verified as current instruction
+                  </span>
+                </label>
+
+                <div>
+                  <label className="block text-xs text-theme-text-secondary mb-1">
+                    Supersedes
+                  </label>
+                  {form.supersedesDocId ? (
+                    <SelectedCircular
+                      docId={form.supersedesDocId}
+                      allDocs={allDocs || []}
+                      onRemove={() =>
+                        setForm((p) => ({ ...p, supersedesDocId: null }))
+                      }
+                    />
+                  ) : (
+                    <CircularSearchPicker
+                      circulars={circularCandidates}
+                      onSelect={(docId) =>
+                        setForm((p) => ({ ...p, supersedesDocId: docId }))
+                      }
+                    />
+                  )}
+                </div>
+
+                {doc.isSuperseded && doc.supersededByDocIds?.length > 0 && (
+                  <div>
+                    <label className="block text-xs text-theme-text-secondary mb-1">
+                      Superseded By (derived)
+                    </label>
+                    <div className="text-xs text-theme-text-secondary bg-theme-bg-secondary rounded-lg px-3 py-2">
+                      {doc.supersededByDocIds
+                        .map((sDocId) => {
+                          const sDoc = (allDocs || []).find(
+                            (d) => d.docId === sDocId
+                          );
+                          return sDoc
+                            ? `${sDoc.documentNumber || sDoc.title}`
+                            : sDocId;
+                        })
+                        .join(", ")}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="flex gap-2 mt-4">
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="flex-1 h-8 rounded-lg text-xs font-semibold disabled:opacity-50"
+            style={{ backgroundColor: "#fecf56", color: "#1f2a37" }}
+          >
+            {saving ? "Saving..." : "Save"}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="flex-1 h-8 rounded-lg text-xs font-semibold bg-transparent border border-theme-modal-border text-theme-text-secondary"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BulkConfirmModal({
+  count,
+  documentType,
+  department,
+  onConfirm,
+  onCancel,
+}) {
+  const label = [
+    documentType &&
+      `Type: ${DOC_TYPES.find((t) => t.value === documentType)?.label || documentType}`,
+    department && `Department: ${department}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="bg-theme-bg-primary border border-theme-modal-border rounded-xl p-5 w-full max-w-sm shadow-xl">
+        <p className="text-sm font-semibold text-theme-text-primary mb-2">
+          Update {count} documents?
+        </p>
+        <p className="text-xs text-theme-text-secondary mb-4">{label}</p>
+        <p className="text-xs text-yellow-400 mb-4">
+          This will change classification metadata only. Documents will not be
+          re-embedded.
+        </p>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="flex-1 h-8 rounded-lg text-xs font-semibold"
+            style={{ backgroundColor: "#fecf56", color: "#1f2a37" }}
+          >
+            Apply
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex-1 h-8 rounded-lg text-xs font-semibold bg-transparent border border-theme-modal-border text-theme-text-secondary"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </div>
   );
