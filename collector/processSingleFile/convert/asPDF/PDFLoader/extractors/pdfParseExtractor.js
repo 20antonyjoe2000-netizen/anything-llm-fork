@@ -61,9 +61,7 @@ const pdfParseExtractor = {
 
 async function getPdfJS() {
   try {
-    const pdfjs = await import(
-      "pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js"
-    );
+    const pdfjs = await import("pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js");
     return { getDocument: pdfjs.getDocument, version: pdfjs.version };
   } catch {
     throw new Error(

@@ -1,31 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
-import { List, Plus } from "@phosphor-icons/react";
-import NewWorkspaceModal, {
-  useNewWorkspaceModal,
-} from "../Modals/NewWorkspace";
-import ActiveWorkspaces from "./ActiveWorkspaces";
+import { Files, List, Plus } from "@phosphor-icons/react";
 import useLogo from "@/hooks/useLogo";
 import useUser from "@/hooks/useUser";
 import Footer from "../Footer";
 import SettingsButton from "../SettingsButton";
 import { Link } from "react-router-dom";
 import paths from "@/utils/paths";
-import { useTranslation } from "react-i18next";
 import { useSidebarToggle, ToggleSidebarButton } from "./SidebarToggle";
-import SearchBox from "./SearchBox";
-import { Tooltip } from "react-tooltip";
-import { createPortal } from "react-dom";
+import { NEW_TEMP_CHAT_EVENT } from "@/utils/constants";
+
+function dispatchNewChat() {
+  window.dispatchEvent(new CustomEvent(NEW_TEMP_CHAT_EVENT));
+}
 
 export default function Sidebar() {
-  const { user } = useUser();
   const { logo } = useLogo();
   const sidebarRef = useRef(null);
   const { showSidebar, setShowSidebar, canToggleSidebar } = useSidebarToggle();
-  const {
-    showing: showingNewWsModal,
-    showModal: showNewWsModal,
-    hideModal: hideNewWsModal,
-  } = useNewWorkspaceModal();
 
   return (
     <>
@@ -62,8 +53,10 @@ export default function Sidebar() {
               <div className="flex-grow flex flex-col min-w-[235px] min-h-0">
                 <div className="relative h-[calc(100%-60px)] flex flex-col w-full justify-between pt-[10px] overflow-y-scroll no-scroll">
                   <div className="flex flex-col gap-y-[14px]">
-                    <SearchBox user={user} showNewWsModal={showNewWsModal} />
-                    <ActiveWorkspaces />
+                    <NewChatButton onClick={dispatchNewChat} />
+                    <div className="flex flex-col gap-y-[4px]">
+                      <DocumentsButton />
+                    </div>
                   </div>
                 </div>
                 <div className="absolute bottom-0 left-0 right-0 pb-3 rounded-b-[16px] bg-theme-bg-sidebar light:bg-slate-200 bg-opacity-80 backdrop-filter backdrop-blur-md z-10">
@@ -73,9 +66,7 @@ export default function Sidebar() {
             </div>
           </div>
         </div>
-        {showingNewWsModal && <NewWorkspaceModal hideModal={hideNewWsModal} />}
       </div>
-      <WorkspaceAndThreadTooltips />
     </>
   );
 }
@@ -85,16 +76,9 @@ export function SidebarMobileHeader() {
   const sidebarRef = useRef(null);
   const [showSidebar, setShowSidebar] = useState(false);
   const [showBgOverlay, setShowBgOverlay] = useState(false);
-  const {
-    showing: showingNewWsModal,
-    showModal: showNewWsModal,
-    hideModal: hideNewWsModal,
-  } = useNewWorkspaceModal();
   const { user } = useUser();
 
   useEffect(() => {
-    // Darkens the rest of the screen
-    // when sidebar is open.
     function handleBg() {
       if (showSidebar) {
         setTimeout(() => {
@@ -148,7 +132,6 @@ export function SidebarMobileHeader() {
           className="relative h-[100vh] fixed top-0 left-0  rounded-r-[26px] bg-theme-bg-sidebar w-[80%] p-[18px] "
         >
           <div className="w-full h-full flex flex-col overflow-x-hidden items-between">
-            {/* Header Information */}
             <div className="flex w-full items-center justify-between gap-x-4">
               <div className="flex shrink-1 w-fit items-center justify-start">
                 <img
@@ -165,16 +148,12 @@ export function SidebarMobileHeader() {
               )}
             </div>
 
-            {/* Primary Body */}
             <div className="h-full flex flex-col w-full justify-between pt-4 ">
               <div className="h-auto md:sidebar-items">
-                <div className=" flex flex-col gap-y-4 overflow-y-scroll no-scroll pb-[60px]">
-                  <NewWorkspaceButton
-                    user={user}
-                    showNewWsModal={showNewWsModal}
-                  />
-                  <ActiveWorkspaces />
-                </div>
+                  <div className=" flex flex-col gap-y-4 overflow-y-scroll no-scroll pb-[60px]">
+                    <NewChatButton onClick={dispatchNewChat} />
+                    <DocumentsButton />
+                  </div>
               </div>
               <div className="z-99 absolute bottom-0 left-0 right-0 pt-2 pb-6 rounded-br-[26px] bg-theme-bg-sidebar bg-opacity-80 backdrop-filter backdrop-blur-md">
                 <Footer />
@@ -182,59 +161,33 @@ export function SidebarMobileHeader() {
             </div>
           </div>
         </div>
-        {showingNewWsModal && <NewWorkspaceModal hideModal={hideNewWsModal} />}
       </div>
     </>
   );
 }
 
-function NewWorkspaceButton({ user, showNewWsModal }) {
-  const { t } = useTranslation();
-  if (!!user && user?.role === "default") return null;
-
+function NewChatButton({ onClick }) {
   return (
     <div className="flex gap-x-2 items-center justify-between">
       <button
-        onClick={showNewWsModal}
+        onClick={onClick}
         className="flex flex-grow w-[75%] h-[44px] gap-x-2 py-[5px] px-4 bg-white rounded-lg text-sidebar justify-center items-center hover:bg-opacity-80 transition-all duration-300"
       >
         <Plus className="h-5 w-5" />
-        <p className="text-sidebar text-sm font-semibold">
-          {t("new-workspace.title")}
-        </p>
+        <p className="text-sidebar text-sm font-semibold">New Chat</p>
       </button>
     </div>
   );
 }
 
-function WorkspaceAndThreadTooltips() {
-  return createPortal(
-    <React.Fragment>
-      <Tooltip
-        id="workspace-name"
-        place="right"
-        delayShow={800}
-        className="tooltip !text-xs z-99"
-      />
-      <Tooltip
-        id="workspace-thread-name"
-        place="right"
-        delayShow={800}
-        className="tooltip !text-xs z-99"
-      />
-      <Tooltip
-        id="upload-workspace"
-        place="top"
-        delayShow={300}
-        className="tooltip !text-xs z-99"
-      />
-      <Tooltip
-        id="gear-workspace"
-        place="top"
-        delayShow={300}
-        className="tooltip !text-xs z-99"
-      />
-    </React.Fragment>,
-    document.body
+function DocumentsButton() {
+  return (
+    <Link
+      to={paths.settings.documents()}
+      className="flex w-full h-[36px] gap-x-2 py-[5px] px-4 rounded-lg text-theme-text-primary hover:bg-theme-sidebar-footer-icon justify-start items-center transition-all duration-300"
+    >
+      <Files className="h-4 w-4" />
+      <p className="text-sm font-medium">Documents</p>
+    </Link>
   );
 }

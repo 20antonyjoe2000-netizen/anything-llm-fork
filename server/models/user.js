@@ -133,6 +133,16 @@ const User = {
             this.validations.dailyMessageLimit(dailyMessageLimit),
         },
       });
+      try {
+        const {
+          ensureGlobalWorkspace,
+          addUserToGlobalWorkspace,
+        } = require("../utils/helpers/globalWorkspace");
+        const globalWorkspace = await ensureGlobalWorkspace();
+        await addUserToGlobalWorkspace(user.id, globalWorkspace);
+      } catch (e) {
+        console.error("Failed to add new user to global workspace:", e.message);
+      }
       return { user: this.filterFields(user), error: null };
     } catch (error) {
       console.error("FAILED TO CREATE USER.", error.message);

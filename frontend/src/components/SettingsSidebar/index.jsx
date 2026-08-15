@@ -281,6 +281,11 @@ const SidebarOptions = ({ user = null, t }) => (
               roles: ["admin", "manager"],
             },
             {
+              btnText: "Documents",
+              href: paths.settings.documents(),
+              roles: ["admin", "manager"],
+            },
+            {
               hidden: !canViewChatHistory,
               btnText: t("settings.workspace-chats"),
               href: paths.settings.chats(),

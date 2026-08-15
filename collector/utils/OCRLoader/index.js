@@ -221,7 +221,10 @@ class OCRLoader {
    * @param {number} options.maxExecutionTime - Timeout ms (default 300s)
    * @returns {Promise<Map<number, string>>} 1-indexed page number -> OCR text
    */
-  async fullPageOCRPdf(filePath, { maxWorkers = null, maxExecutionTime = 300_000 } = {}) {
+  async fullPageOCRPdf(
+    filePath,
+    { maxWorkers = null, maxExecutionTime = 300_000 } = {}
+  ) {
     const { execSync } = require("child_process");
     const { createWorker, OEM } = require("tesseract.js");
     const results = new Map();
@@ -260,7 +263,12 @@ class OCRLoader {
 
       const timeoutPromise = new Promise((_, reject) =>
         setTimeout(
-          () => reject(new Error(`fullPageOCRPdf timed out after ${maxExecutionTime / 1000}s`)),
+          () =>
+            reject(
+              new Error(
+                `fullPageOCRPdf timed out after ${maxExecutionTime / 1000}s`
+              )
+            ),
           maxExecutionTime
         )
       );
@@ -288,7 +296,9 @@ class OCRLoader {
 
       await Promise.race([timeoutPromise, processQueue()]);
       this.log(
-        `Full-page OCR done: ${results.size}/${pageFiles.length} pages with content — ${((Date.now() - startTime) / 1000).toFixed(1)}s`
+        `Full-page OCR done: ${results.size}/${
+          pageFiles.length
+        } pages with content — ${((Date.now() - startTime) / 1000).toFixed(1)}s`
       );
     } catch (e) {
       this.log(`fullPageOCRPdf error: ${e.message}`);

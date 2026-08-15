@@ -3,6 +3,7 @@ const {
   createdDate,
   trashFile,
   writeToServerDocuments,
+  preserveOriginalFile,
 } = require("../../../utils/files");
 const { tokenizeString } = require("../../../utils/tokenizer");
 const { default: slugify } = require("slugify");
@@ -19,9 +20,13 @@ async function asPdf({
     splitPages: true,
   });
 
-  console.log(`-- Working ${filename} --`);
+  console.log(`\n-- Starting extraction for ${filename} --`);
+  const extractStart = Date.now();
   const pageContent = [];
   const textDocs = await pdfLoader.load();
+  console.log(
+    `  ✓ Text extraction: ${textDocs.length} pages from ${pdfLoader.filePath} [${((Date.now() - extractStart) / 1000).toFixed(1)}s]`
+  );
 
   // Build per-page text map from direct extraction
   const textByPage = new Map();
@@ -32,7 +37,12 @@ async function asPdf({
 
   // Always run full-page OCR to capture screenshots and workflow diagrams
   const ocrLoader = new OCRLoader({ targetLanguages: options?.ocr?.langList });
+  const ocrStart = Date.now();
   const ocrByPage = await ocrLoader.fullPageOCRPdf(fullFilePath);
+  console.log(
+    `  ✓ OCR: ${ocrByPage.size} pages [${((Date.now() - ocrStart) / 1000).toFixed(1)}s]`
+  );
+  const mergeStart = Date.now();
 
   // Merge: prefer direct text extraction; fall back to OCR for screenshot-heavy pages
   const MIN_TEXT_CHARS = 100;
@@ -55,6 +65,9 @@ async function asPdf({
       })();
       if (chosen.trim().length > 0) pageContent.push(chosen);
     }
+    console.log(
+      `  ✓ Merge: ${pageContent.length} pages with content [${((Date.now() - mergeStart) / 1000).toFixed(1)}s]`
+    );
   }
 
   // Last-resort fallback for fully-scanned PDFs with no extractable images
@@ -79,8 +92,17 @@ async function asPdf({
   }
 
   const content = pageContent.join("");
+  const docId = v4();
+  // Preserve the original PDF before trashing the hotdir copy so it can be
+  // served to users for download via the document-server agent tool.
+  const originalFilePath = preserveOriginalFile({
+    fullFilePath,
+    filename,
+    dataId: docId,
+    options,
+  });
   const data = {
-    id: v4(),
+    id: docId,
     url: "file://" + fullFilePath,
     title: metadata.title || filename,
     docAuthor:
@@ -97,6 +119,7 @@ async function asPdf({
     wordCount: content.split(" ").length,
     pageContent: content,
     token_count_estimate: tokenizeString(content),
+    originalFilePath,
   };
 
   const document = writeToServerDocuments({

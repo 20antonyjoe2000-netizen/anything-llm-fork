@@ -7,6 +7,7 @@ const { v4: uuidv4 } = require("uuid");
 const { User } = require("./user");
 const { PromptHistory } = require("./promptHistory");
 const { SystemSettings } = require("./systemSettings");
+const { GLOBAL_SLUG } = require("../utils/helpers/globalWorkspaceConstants");
 
 function isNullOrNaN(value) {
   if (value === null) return true;
@@ -399,7 +400,7 @@ const Workspace = {
   where: async function (clause = {}, limit = null, orderBy = null) {
     try {
       const results = await prisma.workspaces.findMany({
-        where: clause,
+        where: { slug: { not: GLOBAL_SLUG }, ...clause },
         ...(limit !== null ? { take: limit } : {}),
         ...(orderBy !== null ? { orderBy } : {}),
       });
@@ -422,6 +423,7 @@ const Workspace = {
     try {
       const workspaces = await prisma.workspaces.findMany({
         where: {
+          slug: { not: GLOBAL_SLUG },
           ...clause,
           workspace_users: {
             some: {

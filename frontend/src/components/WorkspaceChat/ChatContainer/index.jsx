@@ -36,11 +36,13 @@ import WorkspaceModelPicker from "./WorkspaceModelPicker";
 import { ChatSidebarProvider } from "./ChatSidebar";
 import SourcesSidebar from "./SourcesSidebar";
 import MemoriesSidebar from "./MemoriesSidebar";
+import DocumentsSidebar from "./DocumentsSidebar";
 
 export default function ChatContainer({
   workspace,
   threadSlug = null,
   knownHistory = [],
+  ephemeral = false,
 }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -104,9 +106,9 @@ export default function ChatContainer({
     // PromptInput remounts (empty→chat transition), it won't restore stale text
     clearPromptInputDraft(activeThreadSlug ?? workspace.slug);
 
-    // If we're on a bare workspace route (no thread) and no chats exist yet,
-    // create a new thread and navigate to it — mimicking Home page behavior.
-    if (!activeThreadSlug && chatHistory.length === 0) {
+    // Ephemeral chats stream directly without creating a thread.
+    // For non-ephemeral bare workspace routes, create a thread and navigate.
+    if (!ephemeral && !activeThreadSlug && chatHistory.length === 0) {
       const { thread } = await Workspace.threads.new(workspace.slug);
       if (thread) {
         sessionStorage.setItem(
@@ -191,9 +193,13 @@ export default function ChatContainer({
 
     if (!text || text === "") return false;
 
-    // If on a bare workspace route with no thread and no chat yet, create a
-    // virtual thread and navigate — same as handleSubmit does.
-    if (!activeThreadSlug && chatHistory.length === 0 && history.length === 0) {
+    // Ephemeral chats stream directly without creating a thread.
+    if (
+      !ephemeral &&
+      !activeThreadSlug &&
+      chatHistory.length === 0 &&
+      history.length === 0
+    ) {
       const { thread } = await Workspace.threads.new(workspace.slug);
       if (thread) {
         sessionStorage.setItem(
@@ -260,6 +266,16 @@ export default function ChatContainer({
       const lastUserMessage = filteredHistory.findLast(
         (msg) => msg.role === "user"
       );
+      // Ephemeral chats have no persisted chat rows to delete — just resend.
+      if (ephemeral) {
+        sendCommandRef.current({
+          text: lastUserMessage.content,
+          autoSubmit: true,
+          history: filteredHistory,
+          attachments: lastUserMessage?.attachments,
+        });
+        return;
+      }
       Workspace.deleteChats(workspace.slug, [chatId])
         .then(() =>
           sendCommandRef.current({
@@ -271,7 +287,7 @@ export default function ChatContainer({
         )
         .catch((e) => console.error(e));
     },
-    [workspace.slug]
+    [workspace.slug, ephemeral]
   );
 
   useEffect(() => {
@@ -492,6 +508,7 @@ export default function ChatContainer({
             <ChatTooltips />
           </div>
           <MemoriesSidebar workspace={workspace} />
+          <DocumentsSidebar workspace={workspace} />
         </div>
       </ChatSidebarProvider>
     );
@@ -540,6 +557,7 @@ export default function ChatContainer({
         </div>
         <SourcesSidebar />
         <MemoriesSidebar workspace={workspace} />
+        <DocumentsSidebar workspace={workspace} />
       </div>
     </ChatSidebarProvider>
   );

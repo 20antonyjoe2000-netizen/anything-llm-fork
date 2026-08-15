@@ -61,6 +61,17 @@ export function useMemoriesSidebar() {
   };
 }
 
+export function useDocumentsSidebar() {
+  const { activeSidebar, sidebarData, openSidebar, closeSidebar } =
+    useContext(ChatSidebarContext);
+  return {
+    sidebarOpen: activeSidebar === "documents",
+    documents: activeSidebar === "documents" ? sidebarData : [],
+    openSidebar: (documents) => openSidebar("documents", documents),
+    closeSidebar,
+  };
+}
+
 /**
  * Reusable animation wrapper for right-side chat panels.
  * Uses a fixed-width wrapper + GPU-composited translateX so opening/closing
