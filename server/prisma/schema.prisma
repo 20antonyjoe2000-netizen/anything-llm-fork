@@ -37,6 +37,8 @@ model workspace_documents {
   lastUpdatedAt        DateTime              @default(now())
   workspace            workspaces            @relation(fields: [workspaceId], references: [id])
   document_sync_queues document_sync_queues?
+
+  @@index([workspaceId])
 }
 
 model invites {
@@ -116,6 +118,8 @@ model document_vectors {
   vectorId      String
   createdAt     DateTime @default(now())
   lastUpdatedAt DateTime @default(now())
+
+  @@index([docId])
 }
 
 model workspaces {

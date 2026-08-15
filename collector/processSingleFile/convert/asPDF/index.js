@@ -37,20 +37,42 @@ async function asPdf({
     if (pg) textByPage.set(pg, doc.pageContent || "");
   }
 
-  // Always run full-page OCR to capture screenshots and workflow diagrams
+  // Full-page OCR captures screenshots and workflow diagrams that the text
+  // layer misses. It is expensive (150-DPI render + Tesseract per page), so
+  // skip it when direct extraction produced high-quality, high-volume text.
+  // `PDF_ALWAYS_OCR=true` forces the old behavior for screenshot-heavy corpora.
+  const MIN_TEXT_CHARS = 100;
+  const quality = pdfLoader.extractionQuality;
+  const forceOcr = process.env.PDF_ALWAYS_OCR === "true";
+  const skipOcr =
+    !forceOcr &&
+    quality !== null &&
+    quality.score >= 0.4 &&
+    quality.charCount >= MIN_TEXT_CHARS &&
+    textDocs.length > 0;
+
   const ocrLoader = new OCRLoader({ targetLanguages: options?.ocr?.langList });
-  const ocrStart = Date.now();
-  const ocrByPage = await ocrLoader.fullPageOCRPdf(fullFilePath);
-  console.log(
-    `  ✓ OCR: ${ocrByPage.size} pages [${(
-      (Date.now() - ocrStart) /
-      1000
-    ).toFixed(1)}s]`
-  );
+  const ocrByPage = new Map();
+  if (skipOcr) {
+    console.log(
+      `  ✓ OCR: skipped (quality ${quality.score.toFixed(2)}, ` +
+        `${quality.charCount} chars, ${quality.pages} pages)`
+    );
+  } else {
+    // Always run full-page OCR to capture screenshots and workflow diagrams
+    const ocrStart = Date.now();
+    const result = await ocrLoader.fullPageOCRPdf(fullFilePath);
+    for (const [page, text] of result.entries()) ocrByPage.set(page, text);
+    console.log(
+      `  ✓ OCR: ${ocrByPage.size} pages [${(
+        (Date.now() - ocrStart) /
+        1000
+      ).toFixed(1)}s]`
+    );
+  }
   const mergeStart = Date.now();
 
   // Merge: prefer direct text extraction; fall back to OCR for screenshot-heavy pages
-  const MIN_TEXT_CHARS = 100;
   // If OCR captured 150+ more chars than text extraction, it likely found
   // screenshot/UI content embedded as images — combine both to preserve all info
   const OCR_SCREENSHOT_BONUS = 150;
@@ -99,7 +121,11 @@ async function asPdf({
     };
   }
 
-  const content = pageContent.join("");
+  // Join pages with the form-feed separator (\f) so downstream consumers
+  // (server TextSplitter page-aware chunking, suggest-metadata extractFirstPages)
+  // can recover page boundaries. pdftotext emits \f per page and the PDFLoader
+  // passes pages through individually; joining with "\f" restores that contract.
+  const content = pageContent.join("\f");
   const docId = v4();
   // Preserve the original PDF before trashing the hotdir copy so it can be
   // served to users for download via the document-server agent tool.
@@ -132,6 +158,7 @@ async function asPdf({
     department: metadata.department || "",
     documentNumber: metadata.documentNumber || "",
     issueDate: metadata.issueDate || "",
+    contentHash: metadata.contentHash || null,
   };
 
   const document = writeToServerDocuments({

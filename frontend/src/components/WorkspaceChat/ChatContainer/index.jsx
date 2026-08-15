@@ -574,6 +574,7 @@ export default function ChatContainer({
         <SourcesSidebar />
         <MemoriesSidebar workspace={workspace} />
         <DocumentsSidebar workspace={workspace} />
+        <PDFViewerSidebar />
       </div>
     </ChatSidebarProvider>
   );

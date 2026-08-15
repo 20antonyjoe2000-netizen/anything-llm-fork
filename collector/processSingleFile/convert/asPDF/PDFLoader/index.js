@@ -7,7 +7,8 @@ class PDFLoader {
   }
 
   async load() {
-    const { pages, method, pdfMeta } = await extractPdfText(this.filePath);
+    const { pages, method, pdfMeta, qualityScore, charCount } =
+      await extractPdfText(this.filePath);
 
     const sharedPdf = {
       version: pdfMeta?.version ?? null,
@@ -27,6 +28,13 @@ class PDFLoader {
           loc: { pageNumber },
         },
       }));
+
+    // Expose extraction quality so callers can decide whether full-page OCR is
+    // worth the cost. `quality` is null when extraction produced nothing.
+    this.extractionQuality =
+      documents.length > 0 && charCount > 0
+        ? { score: qualityScore, charCount, pages: documents.length }
+        : null;
 
     if (this.splitPages) return documents;
 

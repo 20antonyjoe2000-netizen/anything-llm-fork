@@ -48,6 +48,7 @@ async function asTxt({
     department: metadata.department || "",
     documentNumber: metadata.documentNumber || "",
     issueDate: metadata.issueDate || "",
+    contentHash: metadata.contentHash || null,
   };
 
   const document = writeToServerDocuments({

@@ -1,0 +1,25 @@
+{
+  "_comment": "Retrieval eval gold set. Each entry: query + expectedDocId (best single source). Run via server/scripts/eval-retrieval.js",
+  "queries": [
+    { "q": "What is the notice period to surrender a safe deposit locker?", "expectedDocId": "8f4123a7-8521-476f-bbb5-c210b1f37479" },
+    { "q": "What happens when locker rent is overdue for 3 years?", "expectedDocId": "8f4123a7-8521-476f-bbb5-c210b1f37479" },
+    { "q": "Who is responsible for loss of articles kept in a locker?", "expectedDocId": "8f4123a7-8521-476f-bbb5-c210b1f37479" },
+    { "q": "Procedure for safe custody of articles", "expectedDocId": "8f4123a7-8521-476f-bbb5-c210b1f37479" },
+    { "q": "What is the revised rate of interest for 7 to 14 day deposits?", "expectedDocId": "74065864-b997-4a4b-a64f-7d1e278e9f30" },
+    { "q": "Deposit rate for 30 to 45 days tenor", "expectedDocId": "74065864-b997-4a4b-a64f-7d1e278e9f30" },
+    { "q": "What is the minimum deposit for a current account?", "expectedDocId": "c47c17e8-54f3-4e23-b143-dfcaf6623c4c" },
+    { "q": "List all deposit product codes", "expectedDocId": "c47c17e8-54f3-4e23-b143-dfcaf6623c4c" },
+    { "q": "How is a new customer account opened in CBS?", "expectedDocId": "205599da-c53e-4651-83c6-c98bbf54c234" },
+    { "q": "What is the CBS procedure for a customer profile modification?", "expectedDocId": "205599da-c53e-4651-83c6-c98bbf54c234" },
+    { "q": "CBS manual section on deposit product configuration", "expectedDocId": "205599da-c53e-4651-83c6-c98bbf54c234" },
+    { "q": "What is the interest rate revision circular number and date for deposits?", "expectedDocId": "d1688a9a-7e7d-4c97-a0c7-d257950f49da" },
+    { "q": "DEP-44 circular details on savings deposits", "expectedDocId": "d1688a9a-7e7d-4c97-a0c7-d257950f49da" },
+    { "q": "What is the accounting policy for interest recognition?", "expectedDocId": "6983fe17-4c26-4cae-8ebb-a1d20a5574d3" },
+    { "q": "Consolidated significant accounting policies version 2", "expectedDocId": "6983fe17-4c26-4cae-8ebb-a1d20a5574d3" },
+    { "q": "What did circular CO/42/2024 say?", "expectedDocId": "980268f3-7b6c-44e7-9491-69e4dad18ac2" },
+    { "q": "What did circular CO/18/2025 say?", "expectedDocId": "f49e86b1-1a5d-4f22-ba98-388719356e97" },
+    { "q": "What did circular CO/31/2026 say?", "expectedDocId": "2c40cf0d-d714-402f-9701-519743580471" },
+    { "q": "When was SBI founded?", "expectedDocId": "2712a42c-8466-41c1-93d4-5530f59cda28" },
+    { "q": "What is SBI profit after tax?", "expectedDocId": "5b90e0a2-1e37-41db-884a-c81c6c761f5d" }
+  ]
+}

@@ -41,15 +41,11 @@ class OpenRouterEmbedder {
     for (const chunk of toChunks(textChunks, this.maxConcurrentChunks)) {
       embeddingRequests.push(
         new Promise((resolve) => {
-          this.openai.embeddings
-            .create({
-              model: this.model,
-              input: chunk,
-            })
-            .then((result) => {
+          this.#embedBatchWithRetry(chunk)
+            .then((data) => {
               chunksProcessed += chunk.length;
               reportEmbeddingProgress(chunksProcessed, textChunks.length);
-              resolve({ data: result?.data, error: null });
+              resolve({ data, error: null });
             })
             .catch((e) => {
               chunksProcessed += chunk.length;
@@ -96,6 +92,36 @@ class OpenRouterEmbedder {
       data.every((embd) => embd.hasOwnProperty("embedding"))
       ? data.map((embd) => embd.embedding)
       : null;
+  }
+
+  /**
+   * Embed a single batch with exponential backoff on transient failures
+   * (HTTP 429 rate limits and 5xx server errors). Without retries a single
+   * transient 429 fails the whole document upload.
+   * @param {string[]} chunk - batch of text chunks to embed
+   * @param {number} attempt - current attempt (1-based)
+   * @returns {Promise<Object[]>} embedding data
+   */
+  async #embedBatchWithRetry(chunk, attempt = 1) {
+    const MAX_RETRIES = 3;
+    try {
+      const result = await this.openai.embeddings.create({
+        model: this.model,
+        input: chunk,
+      });
+      return result?.data || [];
+    } catch (e) {
+      const status = e?.response?.status;
+      const retryable = status === 429 || (status >= 500 && status < 600);
+      if (!retryable || attempt > MAX_RETRIES) throw e;
+
+      const backoffMs = 500 * 2 ** (attempt - 1);
+      this.log(
+        `Embed batch retry ${attempt}/${MAX_RETRIES} after HTTP ${status} in ${backoffMs}ms`
+      );
+      await new Promise((r) => setTimeout(r, backoffMs));
+      return this.#embedBatchWithRetry(chunk, attempt + 1);
+    }
   }
 }
 

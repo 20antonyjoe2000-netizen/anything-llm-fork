@@ -65,23 +65,25 @@ const MultiSourceAssembler = {
 /**
  * Stamp `source.documentType` on every balanceable source that lacks it.
  * Uses source.supersession?.documentType when available (set by resolver);
- * falls back to a one-shot Document.forWorkspace lookup.
+ * falls back to a one-shot Document.forWorkspace lookup (or a pre-fetched list
+ * to avoid a second full scan per chat message).
  *
  * @param {Object[]} sources - mutable sources array
  * @param {Object} workspace - workspace row (must have .id)
+ * @param {Object[]} [wsDocs] - pre-fetched workspace_documents rows
  * @returns {Promise<void>}
  */
-async function enrichDocumentTypes(sources, workspace) {
+async function enrichDocumentTypes(sources, workspace, wsDocs = null) {
   const balanceable = sources.filter(
     (s) => s.score != null && !s.documentType && !s.supersession?.documentType
   );
   if (balanceable.length === 0) return;
 
-  const wsDocs = await Document.forWorkspace(workspace.id);
-  if (!wsDocs || wsDocs.length === 0) return;
+  const workspaceDocs = wsDocs ?? (await Document.forWorkspace(workspace.id));
+  if (!workspaceDocs || workspaceDocs.length === 0) return;
 
   const docTypeMap = new Map();
-  for (const doc of wsDocs) {
+  for (const doc of workspaceDocs) {
     const libMeta = Document.libraryMetadata(doc);
     docTypeMap.set(doc.docId, libMeta.documentType);
   }
@@ -99,13 +101,22 @@ async function enrichDocumentTypes(sources, workspace) {
 /**
  * Rebalance a sources[] array by evidence role.
  *
+ * Goals (order of precedence):
+ *   1. Respect a real context budget — never grow the prompt.
+ *   2. Preserve per-role representation (diversity) so no single document
+ *      type monopolizes the window.
+ *   3. Final ordering is score-descending so the strongest evidence is
+ *      citation [1] and the LLM reads the most relevant chunk first.
+ *
  * @param {Object[]} sources - enriched sources (preferably post-resolver)
  * @param {Object} [opts]
  * @param {number} [opts.minBalanceable=2] - skip balancing if fewer balanceable sources
+ * @param {number} [opts.budget=null] - hard cap on balanceable sources kept
+ *        (null/undefined = no cap; stream.js passes workspace.topN)
  * @returns {{ sources: Object[] }} new ordered array (or original on failure)
  */
 function assembleMultiSourceContext(sources, opts = {}) {
-  const { minBalanceable = 2 } = opts;
+  const { minBalanceable = 2, budget = null } = opts;
 
   if (!Array.isArray(sources) || sources.length === 0) {
     return { sources };
@@ -145,30 +156,44 @@ function assembleMultiSourceContext(sources, opts = {}) {
       group.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     }
 
-    // Determine active roles and dynamic per-role cap
+    // Determine active roles. The budget is a REAL cap now: when a single
+    // role dominates, the output is trimmed to it.
     const activeRoles = ROLE_PRIORITY.filter((r) => groups.get(r).length > 0);
-    const budget = balanceable.length;
-    const perRoleCap = Math.ceil(budget / activeRoles.length);
+    const budgetCount =
+      budget != null && budget > 0
+        ? Math.min(balanceable.length, Math.floor(budget))
+        : balanceable.length;
 
-    // Allocate: iterate in REVERSE priority order (minorities first)
-    // so that smaller roles appear at the front of the output.
+    // Allocation strategy:
+    //   Round 1 — guarantee at least one source per active role (diversity).
+    //   Round 2 — fill remaining budget with the highest-scored leftovers.
+    // This caps the window while never dropping a minority role entirely.
     const allocated = [];
-    const leftovers = [];
-    for (const role of [...activeRoles].reverse()) {
-      const group = groups.get(role);
-      const take = Math.min(group.length, perRoleCap);
-      allocated.push(...group.slice(0, take));
-      leftovers.push(...group.slice(take));
+    const used = new Set();
+    for (const role of activeRoles) {
+      const top = groups.get(role)[0];
+      allocated.push(top);
+      used.add(top);
     }
 
-    // Sort leftovers by score desc for filler pass
-    leftovers.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-
-    // Fill remaining budget slots with highest-scored leftovers
-    const remaining = budget - allocated.length;
-    if (remaining > 0 && leftovers.length > 0) {
-      allocated.push(...leftovers.slice(0, remaining));
+    const rest = balanceable
+      .filter((s) => !used.has(s))
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const remaining = budgetCount - allocated.length;
+    if (remaining > 0 && rest.length > 0) {
+      allocated.push(...rest.slice(0, remaining));
     }
+
+    // Hard-cap guard: if the budget is smaller than the number of active roles
+    // (rare), trim the weakest allocated source to honor the budget.
+    if (allocated.length > budgetCount) {
+      allocated.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+      allocated.length = budgetCount;
+    }
+
+    // Final ordering: score-descending so the strongest evidence is citation
+    // [1]. Per-role diversity is preserved by selection above.
+    allocated.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
     return { sources: [...protected_, ...allocated] };
   } catch (error) {

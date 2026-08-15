@@ -25,6 +25,40 @@ const storageRoot =
 const SUGGEST_DOC_TYPES = ["circular", "sop", "cbs_manual", "form", "other"];
 
 /**
+ * Write the merged library metadata back to the collector-written on-disk JSON.
+ * The JSON is the single source of truth that `Document.addDocuments` rebuilds
+ * DB rows from on (re-)ingest, so supersession fields must live there too or
+ * they silently vanish on delete + re-add. Reads the JSON, merges the allowed
+ * keys, and writes it back in place (preserving all other keys).
+ */
+async function persistMetadataToJson(doc) {
+  const { documentsPath } = require("../utils/files");
+  if (!doc?.docpath) return;
+  const absPath = path.resolve(documentsPath, normalizePath(doc.docpath));
+  if (!isWithin(documentsPath, absPath) || !fs.existsSync(absPath)) return;
+  try {
+    const data = JSON.parse(fs.readFileSync(absPath, "utf8"));
+    const currentMeta = safeJsonParse(doc.metadata, {}) || {};
+    const ALLOWED = [
+      "documentType",
+      "department",
+      "documentNumber",
+      "issueDate",
+      "supersedesDocId",
+      "effectiveDate",
+      "verifiedCurrent",
+    ];
+    for (const key of ALLOWED) data[key] = currentMeta[key];
+    fs.writeFileSync(absPath, JSON.stringify(data, null, 2));
+  } catch (e) {
+    console.error(
+      "[workspaceDocuments] persistMetadataToJson error:",
+      e.message
+    );
+  }
+}
+
+/**
  * Pull the first `maxPages` pages of extracted text and truncate to `maxChars`.
  * Pages are joined with \f by the collector, so split on that separator.
  */
@@ -193,7 +227,10 @@ function regexSuggest(text = "") {
     [/(deposits|savings\s*bank|current\s*account)/i, "Deposits"],
     [/(loans?\s*and\s*advances|\bcredit\b|jewel\s*loan)/i, "Loans & Advances"],
     [/(forex|foreign\s*exchange)/i, "Forex"],
-    [/(\bit\b|information\s*technology|digital\s*banking)/i, "IT / Digital"],
+    [
+      /(information\s*technology|digital\s*banking|it\s+department)/i,
+      "IT / Digital",
+    ],
   ];
   for (const [regex, dept] of DEPARTMENT_RULES) {
     if (regex.test(text)) {
@@ -385,7 +422,11 @@ function workspaceDocumentsEndpoints(app) {
    */
   app.post(
     "/workspace/:slug/documents/:docId/suggest-metadata",
-    [validatedRequest, flexUserRoleValid([ROLES.all]), validWorkspaceSlug],
+    [
+      validatedRequest,
+      flexUserRoleValid([ROLES.admin, ROLES.manager]),
+      validWorkspaceSlug,
+    ],
     async (request, response) => {
       try {
         const workspace = response.locals.workspace;
@@ -414,13 +455,23 @@ function workspaceDocumentsEndpoints(app) {
 
         const text = extractFirstPages(pageContent, 3, 6000);
         let suggestion = null;
-        try {
-          suggestion = await suggestWithLLM(text);
-        } catch (e) {
-          console.error(
-            "[workspaceDocuments] suggest-metadata LLM failed, using regex:",
-            e.message
-          );
+        const { SystemSettings } = require("../models/systemSettings");
+        const llmEnabled = await SystemSettings.getValueOrFallback(
+          { label: "metadata_suggest_llm" },
+          "enabled"
+        );
+        // LLM classification ships document text to a third-party provider, so
+        // it is gated by an explicit setting (default ON for admin/manager) and
+        // the endpoint is admin/manager only. Regex fallback always runs.
+        if (llmEnabled !== "disabled") {
+          try {
+            suggestion = await suggestWithLLM(text);
+          } catch (e) {
+            console.error(
+              "[workspaceDocuments] suggest-metadata LLM failed, using regex:",
+              e.message
+            );
+          }
         }
         const result = suggestion || regexSuggest(text);
         return response.status(200).json(result);
@@ -549,6 +600,13 @@ function workspaceDocumentsEndpoints(app) {
           data: { metadata: JSON.stringify(currentMeta) },
         });
 
+        // Persist to the on-disk JSON so supersession/library metadata survives
+        // delete + re-add re-ingest (JSON is the source addDocuments rebuilds from).
+        await persistMetadataToJson({
+          docpath: doc.docpath,
+          metadata: JSON.stringify(currentMeta),
+        });
+
         return response.status(200).json({
           success: true,
           metadata: {
@@ -623,6 +681,10 @@ function workspaceDocumentsEndpoints(app) {
           await prisma.workspace_documents.update({
             where: { id: doc.id },
             data: { metadata: JSON.stringify(currentMeta) },
+          });
+          await persistMetadataToJson({
+            docpath: doc.docpath,
+            metadata: JSON.stringify(currentMeta),
           });
           updated++;
         }

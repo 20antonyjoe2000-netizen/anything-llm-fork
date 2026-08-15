@@ -10,3 +10,6 @@ aws_cf_deploy_anything_llm.json
 yarn.lock
 *.bak
 .idea
+
+# Stray full-repo copies (test pollution — jest must not sweep these)
+llm/

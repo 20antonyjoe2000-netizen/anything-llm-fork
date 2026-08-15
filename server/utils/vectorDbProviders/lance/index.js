@@ -126,7 +126,11 @@ class LanceDb extends VectorDatabase {
       Math.min(50, Math.ceil(totalEmbeddings * 0.1))
     );
     let searchBuilder = collection.vectorSearch(queryVector);
-    if (includeDocIds && Array.isArray(includeDocIds) && includeDocIds.length > 0) {
+    if (
+      includeDocIds &&
+      Array.isArray(includeDocIds) &&
+      includeDocIds.length > 0
+    ) {
       const idList = includeDocIds.map((id) => `'${id}'`).join(",");
       searchBuilder = searchBuilder.where(`docId IN (${idList})`);
     }
@@ -195,7 +199,11 @@ class LanceDb extends VectorDatabase {
     };
 
     let searchBuilder = collection.vectorSearch(queryVector);
-    if (includeDocIds && Array.isArray(includeDocIds) && includeDocIds.length > 0) {
+    if (
+      includeDocIds &&
+      Array.isArray(includeDocIds) &&
+      includeDocIds.length > 0
+    ) {
       const idList = includeDocIds.map((id) => `'${id}'`).join(",");
       searchBuilder = searchBuilder.where(`docId IN (${idList})`);
     }
@@ -361,18 +369,21 @@ class LanceDb extends VectorDatabase {
         ),
         chunkOverlap: await SystemSettings.getValueOrFallback(
           { label: "text_splitter_chunk_overlap" },
-          20
+          200
         ),
         chunkHeaderMeta: TextSplitter.buildHeaderMeta(metadata),
         chunkPrefix: EmbedderEngine?.embeddingPrefix,
       });
       // Page-aware chunking: split by \f (form feed), chunk each page separately.
-      const pages = pageContent.split("\f").filter((p) => p.trim());
+      // Keep the ORIGINAL split index so blank pages do not shift page numbers —
+      // filtering then using the filtered index labels page 3 as "page 2".
+      const rawPages = pageContent.split("\f");
       const allChunks = [];
       const allPages = [];
-      if (pages.length > 1) {
-        for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
-          const pageText = pages[pageIdx];
+      const nonEmptyPages = rawPages.filter((p) => p.trim());
+      if (nonEmptyPages.length > 1) {
+        for (let pageIdx = 0; pageIdx < rawPages.length; pageIdx++) {
+          const pageText = rawPages[pageIdx];
           if (!pageText.trim()) continue;
           const pageChunks = await textSplitter.splitText(pageText);
           for (const chunk of pageChunks) {
@@ -382,7 +393,7 @@ class LanceDb extends VectorDatabase {
         }
         this.logger(
           "Snippets created from",
-          pages.length,
+          nonEmptyPages.length,
           "pages:",
           allChunks.length
         );
@@ -395,6 +406,10 @@ class LanceDb extends VectorDatabase {
       const documentVectors = [];
       const vectors = [];
       const submissions = [];
+      // Single-page PDFs (no \f in content) should still be tagged page 1 so
+      // citations can open the viewer at the correct page. Non-PDF docs keep null.
+      const isPdf = /\.pdf($|[?#])/i.test(metadata.url || "");
+      const defaultPageNumber = allPages.length > 0 ? null : isPdf ? 1 : null;
       const vectorValues = await EmbedderEngine.embedChunks(allChunks);
 
       if (!!vectorValues && vectorValues.length > 0) {
@@ -407,7 +422,7 @@ class LanceDb extends VectorDatabase {
             // https://github.com/hwchase17/langchainjs/blob/2def486af734c0ca87285a48f1a04c057ab74bdf/langchain/src/vectorstores/pinecone.ts#L64
             metadata: {
               ...metadata,
-              pageNumber: allPages.length > 0 ? allPages[i] : null,
+              pageNumber: allPages.length > 0 ? allPages[i] : defaultPageNumber,
               text: allChunks[i],
             },
           };

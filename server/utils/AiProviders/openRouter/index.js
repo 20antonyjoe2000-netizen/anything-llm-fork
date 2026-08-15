@@ -11,6 +11,7 @@ const { safeJsonParse } = require("../../http");
 const {
   LLMPerformanceMonitor,
 } = require("../../helpers/chat/LLMPerformanceMonitor");
+const { formatUntrustedContext } = require("../../chats/untrustedContext");
 const cacheFolder = path.resolve(
   process.env.STORAGE_DIR
     ? path.resolve(process.env.STORAGE_DIR, "models", "openrouter")
@@ -136,18 +137,6 @@ class OpenRouterLLM {
     return;
   }
 
-  #appendContext(contextTexts = []) {
-    if (!contextTexts || !contextTexts.length) return "";
-    return (
-      "\nContext:\n" +
-      contextTexts
-        .map((text, i) => {
-          return `[CONTEXT ${i}]:\n${text}\n[END CONTEXT ${i}]\n\n`;
-        })
-        .join("")
-    );
-  }
-
   models() {
     if (!fs.existsSync(this.cacheModelPath)) return {};
     return safeJsonParse(
@@ -224,18 +213,27 @@ class OpenRouterLLM {
     userPrompt = "",
     attachments = [],
   }) {
-    const prompt = {
-      role: "system",
-      content: `${systemPrompt}${this.#appendContext(contextTexts)}`,
-    };
-    return [
-      prompt,
-      ...formatChatHistory(chatHistory, this.#generateContent),
+    const messages = [
       {
-        role: "user",
-        content: this.#generateContent({ userPrompt, attachments }),
+        role: "system",
+        content: systemPrompt,
       },
     ];
+
+    // Retrieved document text is untrusted, attacker-influenceable data.
+    // Render it as its OWN message with explicit untrusted-data framing rather
+    // than appending it to the system prompt, so instructions and data are
+    // role-separated and prompt-injection via documents is much harder.
+    const contextMessage = formatUntrustedContext(contextTexts);
+    if (contextMessage)
+      messages.push({ role: "user", content: contextMessage });
+
+    messages.push(...formatChatHistory(chatHistory, this.#generateContent));
+    messages.push({
+      role: "user",
+      content: this.#generateContent({ userPrompt, attachments }),
+    });
+    return messages;
   }
 
   async getChatCompletion(messages = null, { temperature = 0.7, user = null }) {

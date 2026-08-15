@@ -46,6 +46,25 @@ async function ensureGlobalWorkspace() {
     {}
   );
   if (!workspace) throw new Error("Failed to ensure global workspace exists");
+
+  // Self-heal a stale/generic base prompt. Historically the row was seeded with
+  // the upstream generic prompt and never refreshed (updateData was {}). The
+  // RAG-only grounding prompt is the whole point of this fork, so replace the
+  // known generic prompt with the sane default — but never clobber a prompt an
+  // admin has deliberately customized.
+  const genericPromptPattern =
+    /^Given the following conversation, relevant context/;
+  const needsHeal =
+    !workspace.openAiPrompt ||
+    genericPromptPattern.test(workspace.openAiPrompt) ||
+    workspace.openAiPrompt === "default";
+  if (needsHeal && workspace.openAiPrompt !== defaultSystemPrompt) {
+    await Workspace.update(workspace.id, { openAiPrompt: defaultSystemPrompt });
+    console.log(
+      "[GlobalWorkspace] Replaced stale base prompt with the RAG-only sane default."
+    );
+  }
+
   return workspace;
 }
 

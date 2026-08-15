@@ -20,7 +20,7 @@ function computeQualityScore(pages) {
   if (!allText.length) return 0;
 
   // printableRatio: ratio of printable / non-control chars
-  const printable = (allText.match(/[\x20-\x7E -￿]/g) ?? []).length;
+  const printable = (allText.match(/[\x20-\x7E -\uFFFF]/g) ?? []).length;
   const printableRatio = printable / allText.length;
 
   // wordDensity: words per 100 chars, normalised so ~12 words/100 = 1.0
@@ -42,7 +42,7 @@ function computeQualityScore(pages) {
 
   // bulletScore: any line that starts with a bullet/numbering marker
   const bulletLines = nonEmpty.filter((l) =>
-    /^\s*([•\-\*–]\s|\d+[.)]\s)/.test(l)
+    /^\s*([•\-*–]\s|\d+[.)]\s)/.test(l)
   ).length;
   const bulletScore = Math.min(bulletLines / ne / 0.1, 1);
 
@@ -86,7 +86,7 @@ function cleanPageText(text) {
   // Replaces the matched span with a newline so surrounding content stays on
   // separate lines.
   out = out.replace(
-    /Chapter\s+\d+\s+[A-Z][A-Z0-9 \-\/()]{2,60}\s{2,}Page\s*\|?\s*\d+/g,
+    /Chapter\s+\d+\s+[A-Z][A-Z0-9 \-/()]{2,60}\s{2,}Page\s*\|?\s*\d+/g,
     "\n"
   );
 
